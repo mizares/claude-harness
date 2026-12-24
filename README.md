@@ -18,10 +18,9 @@ cd mi-proyecto
 Desde la carpeta que contiene `claude-harness`. Copia el último commit de la plantilla, sin su historial:
 
 ```bash
-mkdir mi-proyecto
-git -C claude-harness archive HEAD | tar -x -C mi-proyecto
-cd mi-proyecto
-git init
+mkdir mi-proyecto && cd "$_" &&
+git init &&
+git -C ../claude-harness archive HEAD | tar -x
 ```
 
 Para subirlo más adelante, después del primer commit:

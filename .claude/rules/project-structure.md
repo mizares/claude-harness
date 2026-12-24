@@ -19,6 +19,8 @@
 │   │   └── <agent>.md
 │   ├── hooks/                     ← Model integration hooks
 │   │   └── *.cjs
+│   ├── scripts/                   ← Framework utilities (template sync)
+│   │   └── *.sh
 │   ├── docs/
 │   │   ├── definitions/           ← Living documents. No date in filename.
 │   │   │   ├── business/          ← Business model, user pain, MVP

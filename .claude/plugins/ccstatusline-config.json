@@ -1,0 +1,148 @@
+{
+  "version": 4,
+  "lines": [
+    [
+      {
+        "id": "b852a4ba-c3c3-4d60-b64f-0a6f412e76b9",
+        "type": "model",
+        "color": "brightRed"
+      },
+      {
+        "id": "ff28f61b-258d-4b9c-afe6-d802a9005ea7",
+        "type": "separator"
+      },
+      {
+        "id": "70acde5c-38a5-4dde-96d7-5d00bd090bd0",
+        "type": "skills",
+        "color": "brightYellow"
+      },
+      {
+        "id": "cbab2bb1-3063-48e9-88f1-f2fe13426b34",
+        "type": "separator"
+      },
+      {
+        "id": "814673d6-678b-47ae-bf54-0e22a0e99439",
+        "type": "thinking-effort",
+        "color": "brightMagenta"
+      },
+      {
+        "id": "33b1ad8a-e5b0-4e28-a47f-f3b61dc668c5",
+        "type": "separator"
+      },
+      {
+        "id": "fc0f78ef-ef5a-423c-8fba-c6cf15d87718",
+        "type": "claude-session-id",
+        "color": "brightBlack"
+      }
+    ],
+    [
+      {
+        "id": "ec63b8d0-dafa-450f-bf89-6632649b81b9",
+        "type": "session-usage"
+      },
+      {
+        "id": "18a0c4c8-4fd5-4b8a-a0bd-f459f8771dab",
+        "type": "separator"
+      },
+      {
+        "id": "ed02620a-5637-4959-b191-b702fe5fca66",
+        "type": "reset-timer"
+      },
+      {
+        "id": "a84473a7-3d2d-4dc3-9825-3e5bb0b2ada3",
+        "type": "separator"
+      },
+      {
+        "id": "5e905a7d-3fb8-44af-9849-9a66944c59bc",
+        "type": "weekly-usage"
+      },
+      {
+        "id": "b4e6dc28-aebb-4cfb-8221-41803959c048",
+        "type": "separator"
+      },
+      {
+        "id": "3d300e42-2e89-47c9-a0de-38b539b947d9",
+        "type": "weekly-reset-timer"
+      },
+      {
+        "id": "122b5f88-d9be-4d6d-8b6b-cbe5e0dd82d3",
+        "type": "separator"
+      },
+      {
+        "id": "b549e81d-3e91-49cc-8b8e-4fe6043b04b4",
+        "type": "context-bar",
+        "color": "brightBlack"
+      },
+      {
+        "id": "974f2357-66a0-4fb1-8008-b7e62e0ef95b",
+        "type": "separator"
+      },
+      {
+        "id": "c01019e5-1252-44ee-8676-727836286e56",
+        "type": "tokens-total",
+        "color": "brightRed"
+      }
+    ],
+    [
+      {
+        "id": "4",
+        "type": "separator"
+      },
+      {
+        "id": "6d9b1961-321c-4f8c-9aad-d5c154c633ec",
+        "type": "current-working-dir",
+        "color": ""
+      },
+      {
+        "id": "9c80405a-1628-4e97-a64b-aed11562f74a",
+        "type": "separator",
+        "character": "|"
+      },
+      {
+        "id": "5",
+        "type": "git-branch",
+        "color": "brightGreen"
+      },
+      {
+        "id": "5f5ed929-0a4d-4cef-b9ff-8080f3191b7a",
+        "type": "separator"
+      },
+      {
+        "id": "c2031fa1-dd05-4fd5-ad7c-0264aae75c06",
+        "type": "git-ahead-behind",
+        "color": "brightWhite"
+      },
+      {
+        "id": "6",
+        "type": "separator"
+      },
+      {
+        "id": "7",
+        "type": "git-changes",
+        "color": "brightGreen"
+      }
+    ]
+  ],
+  "colorLevel": 2,
+  "defaultPaddingSide": "both",
+  "inheritSeparatorColors": false,
+  "globalBold": false,
+  "gitCacheTtlSeconds": 5,
+  "terminalWidthCacheTtlSeconds": 5,
+  "customCommandCacheTtlSeconds": 0,
+  "minimalistMode": false,
+  "powerline": {
+    "enabled": false,
+    "separators": [
+      ""
+    ],
+    "separatorInvertBackground": [
+      false
+    ],
+    "startCaps": [],
+    "endCaps": [],
+    "autoAlign": false,
+    "continueThemeAcrossLines": false
+  },
+  "exportedBy": "2.2.34"
+}

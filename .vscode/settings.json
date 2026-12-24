@@ -1,0 +1,70 @@
+{
+  "workbench.colorCustomizations": {
+    "activityBar.activeBackground": "#2f285e",
+    "activityBar.background": "#2f285e",
+    "activityBar.foreground": "#e7e7e7",
+    "activityBar.inactiveForeground": "#e7e7e799",
+    "activityBarBadge.background": "#9d4e43",
+    "activityBarBadge.foreground": "#e7e7e7",
+    "commandCenter.border": "#e7e7e799",
+    "sash.hoverBorder": "#2f285e",
+    "statusBar.background": "#1d193a",
+    "statusBar.foreground": "#e7e7e7",
+    "statusBarItem.hoverBackground": "#2f285e",
+    "statusBarItem.remoteBackground": "#86433a",
+    "statusBarItem.remoteForeground": "#e7e7e7",
+    "titleBar.activeBackground": "#1d193a",
+    "titleBar.activeForeground": "#e7e7e7",
+    "titleBar.inactiveBackground": "#1d193a99",
+    "titleBar.inactiveForeground": "#e7e7e799",
+    "activityBar.activeBorder": "#e7e7e7",
+    "activityBarTop.activeBackground": "#2f285e",
+    "activityBarTop.activeBorder": "#e7e7e7",
+    "activityBarTop.background": "#2f285e",
+    "activityBarTop.foreground": "#e7e7e7",
+    "activityBarTop.inactiveForeground": "#e7e7e799",
+    "commandCenter.foreground": "#e7e7e7",
+    "statusBar.debuggingBackground": "#1d193a",
+    "statusBar.debuggingForeground": "#e7e7e7",
+    "statusBar.inactiveBackground": "#1d193a"
+  },
+  "peacock.color": "#1d193a",
+  // --- Formateador general ---
+  "editor.formatOnSave": true,
+  "editor.formatOnPaste": true,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": false,
+  // --- TypeScript ---
+  "[typescript]": {
+    "editor.defaultFormatter": "vscode.typescript-language-features",
+    "editor.formatOnSave": true,
+    "editor.tabSize": 2,
+    "js/ts.format.semicolons": "insert",
+    "js/ts.preferences.quoteStyle": "single",
+    "js/ts.format.insertSpaceAfterOpeningAndBeforeClosingNonemptyBraces": true,
+    "js/ts.format.insertSpaceAfterSemicolonInForStatements": true,
+    "js/ts.format.insertSpaceBeforeAndAfterBinaryOperators": true,
+    "js/ts.format.insertSpaceAfterCommaDelimiter": true,
+    "js/ts.format.insertSpaceAfterKeywordsInControlFlowStatements": true,
+    "js/ts.format.insertSpaceAfterFunctionKeywordForAnonymousFunctions": true,
+    "js/ts.format.placeOpenBraceOnNewLineForControlBlocks": false,
+    "js/ts.format.placeOpenBraceOnNewLineForFunctions": false
+  },
+  // --- HTML ---
+  "[html]": {
+    "editor.defaultFormatter": "vscode.html-language-features",
+    "editor.formatOnSave": true,
+    "editor.tabSize": 2
+  },
+  "html.format.indentInnerHtml": true,
+  "html.format.preserveNewLines": true,
+  "html.format.maxPreserveNewLines": 1,
+  "html.format.wrapLineLength": 140,
+  "html.format.wrapAttributes": "auto",
+  "html.format.indentHandlebars": true,
+  // --- Archivos asociados al formateador HTML (templates Angular) ---
+  "files.associations": {
+    "*.component.html": "html"
+  }
+}

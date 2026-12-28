@@ -41,49 +41,42 @@ gh repo create mi-proyecto --private --source=. --push
 
 ## Usar en un proyecto existente
 
-Desde la raíz del proyecto y sin cambios pendientes de commit. No toca su `README.md`, `.gitignore` ni `.vscode/`.
-
-### Sin `.claude/`
+Desde la raíz del proyecto, con esta línea se instala la plantilla o se actualiza un `.claude/` que no tiene este `pull`:
 
 ```bash
-git -C ../claude-harness archive HEAD .claude | tar -x
+curl -fsSL https://raw.githubusercontent.com/mizares/claude-harness/main/.claude/scripts/harness.sh | bash -s pull
 ```
 
-Después, completa `.claude/PROJECT.md`.
-
-### Con un `.claude/` anterior
-
-Es opcional: actualizar la plantilla no cambia ningún proyecto hasta que ejecutes `pull` en él.
+A partir de ahí:
 
 ```bash
-# Solo la primera vez, si el proyecto no tiene el script
-mkdir -p .claude/scripts
-cp ../claude-harness/.claude/scripts/harness.sh .claude/scripts/
-
-# Solo si la configuración está en settings.local.json
-mv .claude/settings.local.json .claude/settings.json
-
-# Todo o solo las rutas que quieras actualizar
-.claude/scripts/harness.sh pull rules skills agents hooks CLAUDE.md
-.claude/scripts/harness.sh pull settings.json   # solo muestra diferencias
+.claude/scripts/harness.sh pull
 git diff
 ```
 
-- Sobrescribe los archivos con el mismo nombre; los que solo existen en el proyecto se conservan.
-- No toca `PROJECT.md`, `spec/` ni `docs/`.
+- El proyecto debe ser un repo git sin cambios sin commit en lo que se actualiza.
+- Sobrescribe los archivos con el mismo nombre, incluido `CLAUDE.md`: lo propio del proyecto va en `PROJECT.md`. Si alguno de ellos está ignorado por git, se detiene.
+- No borra archivos ni toca `spec/`, `docs/`, `README.md`, `.gitignore` o `.vscode/`.
+- Crea `PROJECT.md` y `settings.json` si no existen. Completa `PROJECT.md`.
+- Un `settings.json` existente no se modifica: muestra las diferencias para pasarlas a mano. Un hook nuevo necesita su entrada ahí.
+- Si la configuración compartida está en `.claude/settings.local.json`, renómbralo a `settings.json` antes del `pull`.
 - Si borras hooks antiguos, quita también sus entradas de `settings.json`.
+- Solo recibe lo que está publicado (`push`) en `main`.
+
+Actualizar la plantilla no cambia ningún proyecto hasta que ejecutes `pull` en él.
 
 ## Sincronizar con la plantilla
 
-Se ejecuta desde el proyecto. Copia archivos o carpetas, con rutas relativas a `.claude/`:
+Se ejecuta desde el proyecto. `push` copia del proyecto a un clon local de la plantilla; `pull`, de GitHub al proyecto. Las rutas son archivos o carpetas relativos a `.claude/`:
 
 ```bash
-# Proyecto → plantilla
+# Proyecto → clon de la plantilla
 .claude/scripts/harness.sh push rules/mi-regla.md
 .claude/scripts/harness.sh push rules/mi-regla.md agents/mi-agente.md skills/mi-skill
 
-# Plantilla → proyecto
-.claude/scripts/harness.sh pull skills/mi-skill
+# GitHub → proyecto
+.claude/scripts/harness.sh pull                  # todo
+.claude/scripts/harness.sh pull skills/mi-skill  # solo esas rutas
 ```
 
 Después de un `push`, revisa y confirma en la plantilla:
@@ -102,14 +95,16 @@ Ayuda: `.claude/scripts/harness.sh --help`
 - Acepta `CLAUDE.md`, `rules/`, `skills/`, `agents/`, `hooks/` y `scripts/`. Rechaza `PROJECT.md`, `spec/` y `docs/`.
 - La copia sobrescribe el destino, aunque el origen sea más antiguo, y nunca borra archivos.
 - Se detiene si esas rutas tienen cambios sin commit en el destino.
-- `settings.json` no se copia: muestra las diferencias para pasarlas a mano. Un hook nuevo necesita también su entrada ahí.
+- `settings.json` solo muestra las diferencias; `pull` lo crea si no existe.
 - No hace commit ni push. La plantilla es pública: revisa que no haya contexto del proyecto antes de confirmar.
 
-Busca la plantilla en `../claude-harness`. Si está en otro sitio:
+`push` busca la plantilla en `../claude-harness`. Si está en otro sitio:
 
 ```bash
 HARNESS_DIR=/ruta/a/claude-harness .claude/scripts/harness.sh push rules/mi-regla.md
 ```
+
+En `pull`, `HARNESS_DIR` sirve solo para probar cambios de la plantilla sin publicar.
 
 ## Versionado
 

@@ -15,17 +15,19 @@ cd mi-proyecto
 
 ### Solo en local
 
-Desde la carpeta que contiene `claude-harness`. Copia el último commit de la plantilla, sin su historial:
+Desde cualquier carpeta. Descarga lo último de `main` en GitHub, sin historial ni repo git:
 
 ```bash
 mkdir mi-proyecto && cd "$_" &&
-git init &&
-git -C ../claude-harness archive HEAD | tar -x
+curl -fsSL https://github.com/mizares/claude-harness/archive/refs/heads/main.tar.gz | tar -xz --strip-components=1
 ```
 
-Para subirlo más adelante, después del primer commit:
+Para subirlo más adelante:
 
 ```bash
+git init &&
+git add . &&
+git commit -m "chore: iniciar desde claude-harness" &&
 gh repo create mi-proyecto --private --source=. --push
 ```
 
@@ -125,7 +127,7 @@ git push origin v1.1.0
 | Obliga a adaptar proyectos  | Cambiar el formato de specs  | `v2.0.0` |
 
 - Ver qué cambió entre versiones: `git log v1.0.0..v1.1.0 --oneline`
-- Crear un proyecto local desde una versión concreta: `archive v1.0.0` en lugar de `archive HEAD`. `gh repo create --template` usa siempre lo último de `main`.
+- Crear un proyecto local desde una versión concreta: usa `refs/tags/v1.0.0.tar.gz` en lugar de `refs/heads/main.tar.gz` en la URL. `gh repo create --template` usa siempre lo último de `main`.
 - Los proyectos no guardan de qué versión vienen. Anótalo en su primer commit: `chore: iniciar desde claude-harness v1.0.0`
 
 ## Convenciones

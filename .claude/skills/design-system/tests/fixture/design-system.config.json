@@ -1,0 +1,19 @@
+{
+  "name": "Lumbre",
+  "slug": "lumbre",
+  "language": "es",
+  "defaultTheme": "day",
+  "prefix": "",
+  "componentOrder": ["tag", "action", "notice"],
+  "allowedLiterals": { "components/notice/notice.css": ["#fff"] },
+  "contrast": {
+    "pairs": [
+      { "fg": "ink", "bg": "paper", "min": 4.5 },
+      { "fg": "paper", "bg": "ember", "min": 4.5 },
+      { "fg": "paper", "bg": "glow", "min": 3 },
+      { "fg": "soft", "bg": "paper", "min": 4.5 }
+    ],
+    "known": [{ "fg": "soft", "bg": "paper", "theme": "day", "ratio": 2.66 }]
+  },
+  "classExceptions": { "is-busy": "Set by the app while an action runs" }
+}

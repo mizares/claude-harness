@@ -1,0 +1,6 @@
+.tag {
+  display: inline-block;
+  padding: 2px var(--gap-s);
+  border-radius: var(--corner);
+  color: var(--moss);
+}

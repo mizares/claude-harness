@@ -54,6 +54,7 @@ Reusable, framework-agnostic capabilities in `.claude/skills/`. Auto-discovered 
 | `spec-closing`         | Close specs, generate Conventional Commits messages, move specs to `closed/`, manage post-commit bugs. |
 | `i18n-config-reference`| Agnostic procedure to understand, document and audit a project's translation/i18n setup once.          |
 | `design-prototype`       | Design flow end to end: canvas from real styles, iteration to approval, export to `docs/design/prototypes/<component>/`. |
+| `design-system`          | Reorganize an existing design system (any brand, any stack) into a tokens, components, build and tests structure. |
 
 ## Delegation
 

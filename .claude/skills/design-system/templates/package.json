@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "build": "node scripts/build-tokens.js && node scripts/build-components.js && node scripts/build-demo.js",
+    "test": "node --test scripts/*.test.js"
+  }
+}

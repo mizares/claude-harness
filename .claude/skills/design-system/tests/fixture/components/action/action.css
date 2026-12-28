@@ -1,0 +1,24 @@
+.action {
+  padding: var(--gap-s) var(--gap-m);
+  border: 0;
+  border-radius: var(--corner);
+  background: var(--ember);
+  color: var(--paper);
+  transition: opacity var(--quick);
+}
+
+.action:hover,
+.action:focus-visible {
+  box-shadow: var(--lift);
+}
+
+/* Same specificity as .tag: it wins only because it comes later. */
+.action-tag {
+  padding: var(--gap-s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+}

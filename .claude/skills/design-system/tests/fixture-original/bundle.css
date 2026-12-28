@@ -1,0 +1,20 @@
+@import url("https://fonts.example.com/css?family=Charter:wght@400;700");
+
+/* Gradients repeated by hand next to the rules. */
+:root {
+  --glow: linear-gradient(90deg, var(--ember), var(--moss));
+}
+
+body { background: var(--paper); color: var(--ink); font-family: var(--font-body); }
+
+.tag { display: inline-block; padding: 2px var(--gap-s); border-radius: var(--corner); color: var(--moss); }
+
+.action { padding: var(--gap-s) var(--gap-m); border: 0; border-radius: var(--corner); background: var(--ember); color: var(--paper); transition: opacity var(--quick); }
+.action:hover, .action:focus-visible { box-shadow: var(--lift); }
+.action-tag { padding: var(--gap-s); }
+
+.notice { padding: var(--gap-m); background: var(--glow); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .action { transition: none; }
+}

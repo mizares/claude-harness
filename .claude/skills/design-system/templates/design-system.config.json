@@ -1,0 +1,14 @@
+{
+  "name": "Design System",
+  "slug": "design-system",
+  "language": "en",
+  "defaultTheme": "light",
+  "prefix": "",
+  "componentOrder": "alphabetical",
+  "allowedLiterals": {},
+  "contrast": {
+    "pairs": [],
+    "known": []
+  },
+  "classExceptions": {}
+}

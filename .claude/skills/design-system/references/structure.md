@@ -1,0 +1,84 @@
+# Target structure
+
+```
+<design-system>/
+  README.md                   what it is and how to use it
+  CHANGELOG.md                "## " heading per release with version and ISO date, newest first
+  package.json                from templates/
+  design-system.config.json
+  tokens/tokens.json          source of values and of the version
+  tokens/README.md            rules of color, type, spacing and shapes
+  components/README.md        common rules and index
+  components/fonts.css        optional: @font-face and font @import
+  components/base.css         optional: rules shared by several components
+  components/<name>/<name>.css, README.md, preview.html
+  docs/brand.md               only if there is brand content
+  docs/governance.md          only if there is governance content
+  docs/archive/               replaced documents; their links are not checked
+  assets/                     logos and references
+  scripts/                    from templates/, never edited
+  dist/                       tokens.css and <slug>.css, generated, committed
+  demo/index.html             generated, committed
+```
+
+Component folders: kebab-case in new systems; existing names are accepted. The stylesheet is named as its folder.
+
+## Commands
+
+`npm run build` writes `dist/` and `demo/`. `npm test` runs the checks.
+
+## Configuration
+
+Every key is required; an unknown key fails the build.
+
+| Key | Value |
+| --- | --- |
+| `name` | Visible name |
+| `slug` | kebab-case; the stylesheet is `dist/<slug>.css` |
+| `language` | `es` or `en`, for the generated text |
+| `defaultTheme` | Theme id applied to `:root` |
+| `prefix` | Class prefix or `""`. With a prefix, classes without it in a preview are taken as the preview's own |
+| `componentOrder` | Component folders in CSS order, or `"alphabetical"` (new systems only) |
+| `allowedLiterals` | `{ "components/x/x.css": ["#fff"] }` |
+| `contrast.pairs` | `[{ "fg": "<token or color>", "bg": "<token or color>", "min": 4.5 }]`, checked in every theme, or only in the ones of an optional `themes` list |
+| `contrast.known` | `[{ "fg", "bg", "theme", "ratio": 2.14 }]`: accepted failures. They must not get worse, and leave the list once they pass |
+| `classExceptions` | `{ "<class>": "<reason>" }`: classes that lack an example, or appear in an example without a rule |
+
+Contrast reads hex, `rgb()`, `hsl()`, `white`, `black` and gradients of them (worst stop). A translucent background cannot be computed.
+
+## tokens.json
+
+```json
+{
+  "name": "Acme",
+  "version": "1.0.0",
+  "color": {
+    "themes": [{ "id": "light", "name": "Light" }, { "id": "dark", "name": "Dark" }],
+    "tokens": [{ "name": "color-text", "value": { "light": "#111111", "dark": "#eeeeee" }, "usage": "Body text" }]
+  },
+  "type": {
+    "families": { "sans": "system-ui, sans-serif" },
+    "groups": [{ "name": "UI", "family": "sans", "styles": [{ "name": "Body", "fontSize": "16px", "lineHeight": 1.5, "fontWeight": 400 }] }]
+  },
+  "spacing": { "tokens": [{ "name": "space-1", "value": "4px", "usage": "" }] }
+}
+```
+
+- Theme ids are free. Every color has a value in every theme.
+- Each token becomes `--<name>`; each family `--font-<key>`. Type styles are documentation and appear in the demo.
+- `type` and its families are optional. Any other section (`spacing`, `radius`, `shadow`, `gradient`, `motion`, …) is an object with a `tokens` list.
+- Values cannot contain `{ } < > \`, comments or a `;` outside quotes and parentheses.
+
+## Previews
+
+A whole document or a fragment. The demo adds the generated stylesheet and the theme to each one; the preview sets its own background and may include `<!-- height=300 -->` as its first line. Relative paths resolve from the component folder.
+
+## Version and latest changes
+
+The demo opens with the version of `tokens.json`, the date in the changelog heading of that version, and the first `## ` section that has content. A heading without a version number (such as "Sin publicar" or "Unreleased") is shown as unreleased. Subheadings, paragraphs, nested lists, fenced and inline code, bold and `http(s)` links are rendered; anything else appears as text. A changelog without content fails the build. Rebuild after editing it.
+
+The demo page turns dark in the themes where, on the background that `contrast.pairs` repeat most (the page surface), the foregrounds are lighter. Without pairs it stays light.
+
+## Checks
+
+Valid sources and complete components; contrast; every `var()` without fallback is defined; no literal colors outside the allowed ones; every class has an example and every class in an example has a rule; relative links; committed output equals a fresh build; the version matches the first changelog heading that has one.

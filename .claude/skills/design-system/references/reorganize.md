@@ -23,7 +23,7 @@
 - Tokens: convert to [the token format](structure.md), with the same names and values.
 - CSS: when splitting one stylesheet, keep its order in `componentOrder`. Keep a rule about two components where it keeps that order. Move theme adjustments and the parts of a shared `@media` block to the end of each component's file, and run equivalence to see what changes order.
 - Shared rules go to `components/base.css`; font loading to `components/fonts.css`.
-- Guides: split the documents into token rules, component guides, brand and governance. Do not rewrite what they say.
+- Guides: split the documents into token rules, component guides, brand and governance. Do not rewrite what they say. List the facts repeated or contradictory across documents and propose the owner of each, following [document ownership](structure.md#document-ownership); remove none until the user approves.
 - Previews: keep them. A component without guide or preview is reported; write one only if the user agrees.
 - Changelog: keep past entries and add one for the new version, under a `## ` heading with its number and ISO date. The demo shows it.
 - Record the known contrast failures in `contrast.known` with their current ratio. Report the new ones to the user before listing them.

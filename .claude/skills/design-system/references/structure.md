@@ -23,6 +23,19 @@
 
 Component folders: kebab-case in new systems; existing names are accepted. The stylesheet is named as its folder.
 
+## Document ownership
+
+| Document | Owns |
+| --- | --- |
+| `README.md` | How to install and use the system |
+| `tokens/README.md` | When to use each token, type scale, spacing, shape rules across components |
+| `components/README.md` | Component index and the rules that cross several components |
+| `components/<name>/README.md` | Everything about that component |
+| `docs/brand.md` | Brand, voice and logo |
+| `docs/governance.md` | Source of truth, versioning, change process, contrast failures and pending decisions |
+
+Each fact is written in one place; the others link to it. Values are only in `tokens.json`, contrast failures only in governance.
+
 ## Commands
 
 `npm run build` writes `dist/` and `demo/`. `npm test` runs the checks.

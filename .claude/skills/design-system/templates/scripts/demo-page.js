@@ -26,7 +26,23 @@ function roleVariables(demo = {}) {
   }).join('\n');
 }
 
-export function pageStyle(demo) {
+// The logo of the active theme in the bar, and the samples of the logo section.
+function logoStyle(themes) {
+  const active = themes.map(({ id }) => `html[data-theme="${id}"] .bar h1 img[data-logo="${id}"] { display: block; }`);
+  return `
+.bar h1 { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.bar h1 small { margin-left: 0; }
+.bar h1 img { display: none; min-width: 0; max-width: 100%; height: 36px; object-fit: contain; object-position: left center; }
+${active.join('\n')}
+.logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 16px; }
+.logo { padding: 8px; font-size: 12px; overflow-wrap: anywhere; }
+.logo-sample { padding: 24px 16px; border: 1px solid var(--_border); border-radius: var(--_control); }
+.logo-sample img { display: block; width: 100%; height: 64px; object-fit: contain; }
+.logo figcaption { display: grid; justify-items: start; gap: 2px; padding: 8px 4px 0; }
+.logo a { display: inline-flex; align-items: center; min-height: 44px; }`;
+}
+
+export function pageStyle(demo, themes) {
   // With a shadow the cards have no visible border; the transparent one stays for forced colors.
   const elevation = demo?.shadow ? '\n.release, .card, .index { border-color: transparent; box-shadow: var(--_shadow); }' : '';
   return `html {
@@ -167,7 +183,7 @@ iframe { display: block; width: 100%; border: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   button, summary, .index a { transition: background-color 120ms ease-out; }
-}${elevation}`;
+}${elevation}${demo?.logos ? logoStyle(themes) : ''}`;
 }
 
 export const PAGE_SCRIPT = String.raw`<script>

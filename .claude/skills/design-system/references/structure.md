@@ -56,7 +56,7 @@ Every key is required except `demo`; an unknown key fails the build.
 | `contrast.pairs` | `[{ "fg": "<token or color>", "bg": "<token or color>", "min": 4.5 }]`, checked in every theme, or only in the ones of an optional `themes` list |
 | `contrast.known` | `[{ "fg", "bg", "theme", "ratio": 2.14 }]`: accepted failures. They must not get worse, and leave the list once they pass |
 | `classExceptions` | `{ "<class>": "<reason>" }`: classes that lack an example, or appear in an example without a rule |
-| `demo` | Optional. Tokens that give the demo page its look (see [Demo page](#demo-page)) |
+| `demo` | Optional. Tokens that give the demo page its look, and its logos and favicon (see [Demo page](#demo-page)) |
 
 Contrast reads hex, `rgb()`, `hsl()`, `white`, `black` and gradients of them (worst stop). A translucent background cannot be computed.
 
@@ -98,7 +98,7 @@ The first line may be a comment with the height of its frame and the group of th
 - Colors are grouped by name: the segment every name shares is dropped and the next one gives the group. Groups of one color are joined.
 - The content of `components/fonts.css` goes first in the page styles.
 
-The `demo` key maps roles to existing tokens. Without it the page uses system colors and fonts.
+The `demo` key maps roles to existing tokens, and names the logo files. Without it the page uses system colors and fonts.
 
 | Role | Value |
 | --- | --- |
@@ -109,7 +109,16 @@ The `demo` key maps roles to existing tokens. Without it the page uses system co
 | `font` | Optional. A key of `type.families` |
 | `radius`, `shadow` | Optional. A token of that family. With `shadow`, cards drop their border |
 
-The seven colors go together. An unknown role or a value that names nothing fails the build.
+| `logos` | Optional. `[{ "name": "Wordmark", "files": { "<theme id>": "assets/…" } }]`, one file per theme, no more and no less |
+| `favicon` | Optional. A file |
+
+The seven colors go together, also when only logos or a favicon are wanted. An unknown role or a value that names nothing fails the build.
+
+File paths are relative to the root of the system, use `/`, have no `.` or `..` and name an existing file with its exact case.
+
+- With `logos`, the first one takes the place of the name in the top bar, 36px high, with the name as its alternative text. A "Logos" section, before the tokens and listed in the index, shows every logo in every theme on the `surface` color of that theme, with its file name and a download link.
+- With `favicon`, the page declares it.
+- The page references the files where they are; it does not copy or change them.
 
 ## Version and latest changes
 

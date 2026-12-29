@@ -11,12 +11,12 @@ import { loadSystem } from './system.js';
 
 const LABELS = {
   en: { theme: 'Theme', switchTo: 'Switch to', color: 'Color', type: 'Typography', tokens: 'Tokens', components: 'Components', token: 'Token', value: 'Value',
-    usage: 'Usage', version: 'Version', latest: 'Latest changes', unreleased: 'Unreleased changes', skip: 'Skip to content',
+    usage: 'Usage', logos: 'Logos', download: 'Download', version: 'Version', latest: 'Latest changes', unreleased: 'Unreleased changes', skip: 'Skip to content',
     index: 'Index', sections: 'Sections', filter: 'Filter', none: 'No matches', general: 'General', other: 'Other',
     families: { spacing: 'Spacing', radius: 'Radius', shadow: 'Shadows', gradient: 'Gradients', motion: 'Motion' },
     groups: {} },
   es: { theme: 'Tema', switchTo: 'Cambiar a', color: 'Color', type: 'Tipografía', tokens: 'Tokens', components: 'Componentes', token: 'Token', value: 'Valor',
-    usage: 'Uso', version: 'Versión', latest: 'Últimos cambios', unreleased: 'Cambios sin publicar', skip: 'Saltar al contenido',
+    usage: 'Uso', logos: 'Logos', download: 'Descargar', version: 'Versión', latest: 'Últimos cambios', unreleased: 'Cambios sin publicar', skip: 'Saltar al contenido',
     index: 'Índice', sections: 'Secciones', filter: 'Filtrar', none: 'Sin resultados', general: 'General', other: 'Otros',
     families: { spacing: 'Espaciado', radius: 'Radios', shadow: 'Sombras', gradient: 'Degradados', motion: 'Movimiento' },
     groups: { Actions: 'Acciones', Forms: 'Formularios', Status: 'Estado', Surfaces: 'Superficies', Lists: 'Listas',
@@ -174,6 +174,43 @@ ${tokens.map((token) => `<tr><td><code>--${token.name}</code></td><td class="val
 </table></div>`;
 }
 
+// Files of the system as URLs from demo/.
+const fileUrl = (path) => escape(`../${path.split('/').map(encodeURIComponent).join('/')}`);
+
+// The first logo takes the place of the name in the top bar, one image per theme; the styles show one.
+function barTitle({ config, tokens }) {
+  const logo = config.demo?.logos?.[0];
+  if (!logo) return escape(config.name);
+  return tokens.themes
+    .map(({ id }) => `<img data-logo="${id}" src="${fileUrl(logo.files[id])}" alt="${escape(config.name)}">`)
+    .join('');
+}
+
+// Every logo in every theme, each on the surface of that theme.
+function logoSection({ config, tokens }, labels) {
+  const { logos, surface } = config.demo ?? {};
+  if (!logos) return '';
+  const cards = logos.flatMap(({ name, files }) => tokens.themes.map((theme) => {
+    const url = fileUrl(files[theme.id]);
+    const file = escape(files[theme.id].split('/').at(-1));
+    const title = `${escape(name)} · ${escape(theme.name)}`;
+    return `<figure class="logo card">
+<div class="logo-sample" data-theme="${theme.id}" style="background: var(--${surface})"><img src="${url}" alt="${escape(config.name)}, ${title}"></div>
+<figcaption><strong>${title}</strong>
+<code>${file}</code>
+<a href="${url}" download aria-label="${labels.download} ${file}">${labels.download}</a>
+</figcaption>
+</figure>`;
+  }));
+  return `<section id="logos">
+<h2>${labels.logos}</h2>
+<div class="logos">
+${cards.join('\n')}
+</div>
+</section>
+`;
+}
+
 // The token sections, in the order of the page and of the index.
 function tokenSections({ tokens }, labels) {
   return [
@@ -207,14 +244,17 @@ const indexLinks = (entries) => `<ul>
 ${entries.map(({ id, title }) => `<li><a href="#${escape(id)}">${escape(title)}</a></li>`).join('\n')}
 </ul>`;
 
-function pageIndex(families, groups, labels) {
+function pageIndex(families, groups, labels, logos) {
   const components = groups.map(({ title, components: list }) => {
     const entries = indexLinks(list.map(({ name }) => ({ id: `component-${name}`, title: name })));
     return title === null ? entries : `<details>\n<summary>${escape(title)}</summary>\n${entries}\n</details>`;
   }).join('\n');
   return `<nav class="index" id="index" tabindex="-1" aria-label="${labels.index}" data-filter="${labels.filter}" data-none="${labels.none}">
 <div class="index-list">
-<div class="index-part">
+${logos ? `<div class="index-part">
+${indexLinks([{ id: 'logos', title: labels.logos }])}
+</div>
+` : ''}<div class="index-part">
 <p class="index-title">${labels.tokens}</p>
 ${indexLinks(families)}
 </div>
@@ -260,6 +300,7 @@ export function buildDemo(system) {
   const families = tokenSections(system, labels);
   const dark = darkThemes(system);
   const groups = componentGroups(components, labels);
+  const { logos, favicon } = config.demo ?? {};
   // An @import only counts before every other rule.
   const { imports, rest } = takeImports(fonts ?? '');
   const fontRules = [...imports, rest.trim()].filter(Boolean).join('\n').replace(/<\/(?=style)/gi, '<\\/');
@@ -271,24 +312,24 @@ export function buildDemo(system) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(config.name)} v${tokens.version}</title>
 <link rel="stylesheet" href="../dist/tokens.css">
-<style>
+${favicon ? `<link rel="icon" href="${fileUrl(favicon)}">\n` : ''}<style>
 ${fontRules ? `${fontRules}\n` : ''}html { color-scheme: light; }
-${dark.map((id) => `html[data-theme="${id}"] { color-scheme: dark; }\n`).join('')}${pageStyle(config.demo)}
+${dark.map((id) => `html[data-theme="${id}"] { color-scheme: dark; }\n`).join('')}${pageStyle(config.demo, tokens.themes)}
 </style>
 </head>
 <body>
 <a class="skip" href="#content">${labels.skip}</a>
 <header class="bar">
 <button type="button" class="menu" aria-expanded="false" aria-controls="index" hidden>${labels.index}</button>
-<h1>${escape(config.name)} <small>v${tokens.version}</small></h1>
+<h1>${barTitle(system)} <small>v${tokens.version}</small></h1>
 <nav class="top" aria-label="${labels.sections}"><a href="#tokens">${labels.tokens}</a><a href="#components">${labels.components}</a></nav>
 ${themeControl(tokens, dark, config, labels)}
 </header>
 <div class="layout">
-${pageIndex(families, groups, labels)}
+${pageIndex(families, groups, labels, Boolean(logos))}
 <main id="content" tabindex="-1">
 ${releaseNotes(system, labels)}
-<section id="tokens">
+${logoSection(system, labels)}<section id="tokens">
 <h2>${labels.tokens}</h2>
 ${families.map(({ id, title, html }) => `<section class="family" id="${escape(id)}">
 <h3>${escape(title)}</h3>

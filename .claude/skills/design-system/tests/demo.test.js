@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { colorGroups } from '../templates/scripts/build-demo.js';
@@ -160,4 +160,92 @@ test('single colors join a last general group', () => {
 test('without a group of two colors there is one list', () => {
   assert.deepEqual(groupsOf('paper', 'ink'), [[null, ['paper', 'ink']]]);
   assert.deepEqual(groupsOf('c-paper', 'c-ink'), [[null, ['c-paper', 'c-ink']]]);
+});
+
+// Neutral images, written in the temporary copy of the fixture.
+const IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 1"><rect width="4" height="1"/></svg>';
+const LOGOS = [
+  { name: 'Wide', files: { day: 'art/wide-day.svg', night: 'art/wide-night.svg' } },
+  { name: 'Mark', files: { day: 'art/mark-day.svg', night: 'art/mark-night.svg' } },
+];
+const FAVICON = 'art/tab.svg';
+function withLogos(t, change = () => {}) {
+  const folder = assemble(t);
+  const demo = { logos: structuredClone(LOGOS), favicon: FAVICON };
+  mkdirSync(join(folder, 'art'));
+  for (const file of [FAVICON, ...LOGOS.flatMap(({ files }) => Object.values(files))]) writeFileSync(join(folder, file), IMAGE);
+  change(demo, folder);
+  editJson(folder, 'design-system.config.json', (config) => Object.assign(config.demo, demo));
+  return folder;
+}
+const titleOf = (demo) => demo.match(/<h1>([\s\S]*?)<\/h1>/)[1];
+const logosOf = (demo) => demo.match(/<section id="logos">[\s\S]*?<\/section>/)?.[0];
+
+test('the bar shows the first logo, one image per theme', (t) => {
+  const demo = rebuild(withLogos(t));
+  assert.equal(titleOf(demo), '<img data-logo="day" src="../art/wide-day.svg" alt="Lumbre">'
+    + '<img data-logo="night" src="../art/wide-night.svg" alt="Lumbre"> <small>v2.1.0</small>');
+  for (const theme of ['day', 'night'])
+    assert.ok(styleOf(demo).includes(`html[data-theme="${theme}"] .bar h1 img[data-logo="${theme}"] { display: block; }`), theme);
+  assert.ok(demo.includes('<link rel="icon" href="../art/tab.svg">'));
+});
+
+test('the logo section has every file on the surface of its theme, before the tokens', (t) => {
+  const folder = withLogos(t);
+  const demo = rebuild(folder);
+  const section = logosOf(demo);
+  const files = LOGOS.flatMap((logo) => Object.values(logo.files)).map((file) => `../${file}`);
+  assert.deepEqual(all(section, /<img src="([^"]+)"/g), files);
+  assert.deepEqual(all(section, /<a href="([^"]+)" download /g), files);
+  assert.deepEqual(all(section, /<code>([^<]+)<\/code>/g), ['wide-day.svg', 'wide-night.svg', 'mark-day.svg', 'mark-night.svg']);
+  assert.deepEqual(all(section, /data-theme="([^"]+)" style="background: var\(--paper\)"/g), ['day', 'night', 'day', 'night']);
+  assert.ok(demo.indexOf('class="release"') < demo.indexOf('id="logos"') && demo.indexOf('id="logos"') < demo.indexOf('id="tokens"'));
+  assert.ok(indexOf(demo).indexOf('href="#logos">Logos<') < indexOf(demo).indexOf('href="#token-color"'));
+  const result = check(folder);
+  assert.equal(result.status, 0, result.text);
+});
+
+test('without logos and favicon the page keeps the text name', (t) => {
+  const demo = read(assemble(t), 'demo/index.html');
+  assert.equal(titleOf(demo), 'Lumbre <small>v2.1.0</small>');
+  assert.equal(logosOf(demo), undefined);
+  assert.ok(!demo.includes('rel="icon"'));
+  assert.ok(!demo.includes('href="#logos"'));
+  assert.ok(!styleOf(demo).includes('.logo'));
+});
+
+const INVALID = [
+  ['an empty list', (demo) => { demo.logos = []; }, '"demo.logos" must be a non-empty list'],
+  ['a logo without name', (demo) => { delete demo.logos[1].name; }, '"demo.logos[1].name" must be a non-empty text'],
+  ['a missing theme', (demo) => { delete demo.logos[0].files.night; }, '"demo.logos[0].files.night" is missing'],
+  ['an unknown theme', (demo) => { demo.logos[0].files.dusk = FAVICON; }, '"demo.logos[0].files.dusk" is not a theme'],
+  ['a missing file', (demo) => { demo.logos[0].files.day = 'art/none.svg'; }, '"demo.logos[0].files.day" names no file'],
+  ['a name in another case', (demo) => { demo.favicon = 'art/Tab.svg'; }, '"demo.favicon" names no file'],
+  ['a folder', (demo) => { demo.favicon = 'art'; }, '"demo.favicon" names no file'],
+  ['a path outside the root', (demo) => { demo.logos[0].files.day = '../art/wide-day.svg'; }, '"demo.logos[0].files.day" must be a relative path'],
+  ['an absolute path', (demo, folder) => { demo.favicon = join(folder, FAVICON); }, '"demo.favicon" must be a relative path'],
+  ['a URL', (demo) => { demo.favicon = 'https://example.com/tab.svg'; }, '"demo.favicon" must be a relative path'],
+  ['a backslash', (demo) => { demo.favicon = 'art\\tab.svg'; }, '"demo.favicon" must be a relative path'],
+];
+for (const [what, change, message] of INVALID) {
+  test(`the build fails naming the key for ${what}`, (t) => {
+    const result = build(withLogos(t, change));
+    assert.notEqual(result.status, 0);
+    assert.ok(result.text.includes(message), result.text);
+  });
+}
+
+test('logo names and paths are escaped', (t) => {
+  const file = 'art/a "b" & #1.svg';
+  const demo = rebuild(withLogos(t, (roles, folder) => {
+    writeFileSync(join(folder, file), IMAGE);
+    roles.logos = [{ name: '<i>"x"', files: { day: file, night: file } }];
+    roles.favicon = file;
+  }));
+  const url = '../art/a%20%22b%22%20%26%20%231.svg';
+  assert.ok(demo.includes(`<link rel="icon" href="${url}">`));
+  assert.ok(titleOf(demo).includes(`src="${url}"`));
+  assert.ok(logosOf(demo).includes('<code>a &quot;b&quot; &amp; #1.svg</code>'));
+  assert.ok(logosOf(demo).includes('&lt;i&gt;&quot;x&quot; · Day'));
+  assert.ok(!demo.includes('<i>'));
 });

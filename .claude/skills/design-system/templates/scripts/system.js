@@ -1,6 +1,6 @@
 // Reads a design system from disk and validates it. The builds and the checks start here.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -129,8 +129,46 @@ export function readJson(root, file) {
   }
 }
 
+// Why a path does not name a file of the system, or null.
+function fileProblem(root, path) {
+  if (typeof path !== 'string' || !path) return 'must be a path';
+  const parts = path.split('/');
+  if (/\\|^[a-z][a-z0-9+.-]*:/i.test(path) || parts.some((part) => ['', '.', '..'].includes(part)))
+    return 'must be a relative path inside the system, with "/" and without "." or ".."';
+  // By exact name: a case-insensitive disk would accept a path that fails once published.
+  let current = root;
+  for (const part of parts) {
+    if (!statSync(current).isDirectory() || !readdirSync(current).includes(part)) return `names no file: ${path}`;
+    current = join(current, part);
+  }
+  return existsSync(current) && statSync(current).isFile() ? null : `names no file: ${path}`;
+}
+
+function checkLogos(root, logos, themes, fail) {
+  if (!Array.isArray(logos) || !logos.length) return fail('demo.logos', 'must be a non-empty list');
+  for (const [index, logo] of logos.entries()) {
+    const key = `demo.logos[${index}]`;
+    if (!isObject(logo)) {
+      fail(key, 'must be an object with "name" and "files"');
+      continue;
+    }
+    for (const item of Object.keys(logo)) if (!['name', 'files'].includes(item)) fail(`${key}.${item}`, 'is not a known key');
+    if (typeof logo.name !== 'string' || !logo.name.trim()) fail(`${key}.name`, 'must be a non-empty text');
+    if (!isObject(logo.files)) {
+      fail(`${key}.files`, 'must have one path per theme');
+      continue;
+    }
+    for (const item of Object.keys(logo.files))
+      if (!themes.some(({ id }) => id === item)) fail(`${key}.files.${item}`, `is not a theme of ${TOKENS_FILE}`);
+    for (const { id } of themes) {
+      const problem = Object.hasOwn(logo.files, id) ? fileProblem(root, logo.files[id]) : 'is missing';
+      if (problem) fail(`${key}.files.${id}`, problem);
+    }
+  }
+}
+
 // Roles only accept names of existing tokens, so no free CSS enters the page through them.
-function checkDemo(demo, tokens, fail) {
+function checkDemo(root, demo, tokens, fail) {
   if (!isObject(demo)) return fail('demo', 'must be an object');
   const family = (key) => tokens.others.find((item) => item.key === key)?.tokens.map(({ name }) => name) ?? [];
   const colors = [tokens.colors.map(({ name }) => name), 'a color token'];
@@ -140,7 +178,11 @@ function checkDemo(demo, tokens, fail) {
     radius: [family('radius'), 'a token of the "radius" family'],
     shadow: [family('shadow'), 'a token of the "shadow" family'],
   };
-  for (const [role, value] of Object.entries(demo)) {
+  const { logos, favicon, ...named } = demo;
+  if (logos !== undefined) checkLogos(root, logos, tokens.themes, fail);
+  const problem = favicon === undefined ? null : fileProblem(root, favicon);
+  if (problem) fail('demo.favicon', problem);
+  for (const [role, value] of Object.entries(named)) {
     if (!Object.hasOwn(roles, role)) fail(`demo.${role}`, 'is not a known role');
     else if (!roles[role][0].includes(value)) fail(`demo.${role}`, `must name ${roles[role][1]}`);
   }
@@ -177,7 +219,7 @@ function readConfig(root, tokens) {
     fail('contrast.pairs', 'must be a list of { fg, bg, min }, with an optional "themes" list of theme ids');
   if (!Array.isArray(known) || !known.every((entry) => isObject(entry) && entry.fg && entry.bg && entry.theme && entry.ratio > 0))
     fail('contrast.known', 'must be a list of { fg, bg, theme, ratio }');
-  if (config.demo !== undefined) checkDemo(config.demo, tokens, fail);
+  if (config.demo !== undefined) checkDemo(root, config.demo, tokens, fail);
 
   if (problems.length) throw new Error(problems.join('\n'));
   return config;

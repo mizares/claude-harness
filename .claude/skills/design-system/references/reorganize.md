@@ -20,6 +20,7 @@
 - Keep a copy of the original before touching it: equivalence compares against it.
 - Copy `templates/scripts/` and `templates/package.json`, and write `design-system.config.json` from the template.
 - Demo page: add the [`demo` roles](structure.md#demo-page), taking each color, font, radius and shadow from the tokens the system already uses for that purpose. Check that text reads on its background in every theme. If the colors do not cover every role, leave the key out.
+- Logos and favicon: when the sources include official logo files, declare them in [`demo.logos` and `demo.favicon`](structure.md#demo-page), first the one that fits the top bar, and give each theme the file made for its background. Use the files as they are: do not draw, recolor or convert one, and leave out the ones the sources mark as old. If a theme has no suitable file, ask.
 - Tokens: convert to [the token format](structure.md), with the same names and values.
 - CSS: when splitting one stylesheet, keep its order in `componentOrder`. Keep a rule about two components where it keeps that order. Move theme adjustments and the parts of a shared `@media` block to the end of each component's file, and run equivalence to see what changes order.
 - Shared rules go to `components/base.css`; font loading to `components/fonts.css`.

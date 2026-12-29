@@ -29,7 +29,7 @@ Component folders: kebab-case in new systems; existing names are accepted. The s
 
 ## Configuration
 
-Every key is required; an unknown key fails the build.
+Every key is required except `demo`; an unknown key fails the build.
 
 | Key | Value |
 | --- | --- |
@@ -43,6 +43,7 @@ Every key is required; an unknown key fails the build.
 | `contrast.pairs` | `[{ "fg": "<token or color>", "bg": "<token or color>", "min": 4.5 }]`, checked in every theme, or only in the ones of an optional `themes` list |
 | `contrast.known` | `[{ "fg", "bg", "theme", "ratio": 2.14 }]`: accepted failures. They must not get worse, and leave the list once they pass |
 | `classExceptions` | `{ "<class>": "<reason>" }`: classes that lack an example, or appear in an example without a rule |
+| `demo` | Optional. Tokens that give the demo page its look (see [Demo page](#demo-page)) |
 
 Contrast reads hex, `rgb()`, `hsl()`, `white`, `black` and gradients of them (worst stop). A translucent background cannot be computed.
 
@@ -71,7 +72,31 @@ Contrast reads hex, `rgb()`, `hsl()`, `white`, `black` and gradients of them (wo
 
 ## Previews
 
-A whole document or a fragment. The demo adds the generated stylesheet and the theme to each one; the preview sets its own background and may include `<!-- height=300 -->` as its first line. Relative paths resolve from the component folder.
+A whole document or a fragment. The demo adds the generated stylesheet and the theme to each one; the preview sets its own background. Relative paths resolve from the component folder.
+
+The first line may be a comment with the height of its frame and the group of the component, both optional: `<!-- group="Forms" height=300 -->`.
+
+## Demo page
+
+`demo/index.html` has a top bar (name, version, links and the theme control), an index of the whole page and the content: latest changes, tokens (color, typography, one section per family) and components. From 1024px the index stays on the left; below, a button opens it. It marks the current section and filters by name.
+
+- Theme control: with two themes of which exactly one is dark (see [Version and latest changes](#version-and-latest-changes)), one icon button, a moon on the light theme and a sun on the dark one. With other sets, one button per theme. With one theme, none.
+- Components are listed by the group of their preview, groups in order of first appearance in `componentOrder`; those without a group go last. Without any group the list is flat.
+- Colors are grouped by name: the segment every name shares is dropped and the next one gives the group. Groups of one color are joined.
+- The content of `components/fonts.css` goes first in the page styles.
+
+The `demo` key maps roles to existing tokens. Without it the page uses system colors and fonts.
+
+| Role | Value |
+| --- | --- |
+| `background`, `surface` | Color token: page and card backgrounds |
+| `text`, `muted` | Color token: main and secondary text, both readable on `surface` |
+| `accent`, `accentSoft` | Color token: `accent` for links and focus ring, `accentSoft` for the current section and the chosen theme; `text` is placed on `accentSoft` |
+| `border` | Color token: separators and control outlines |
+| `font` | Optional. A key of `type.families` |
+| `radius`, `shadow` | Optional. A token of that family. With `shadow`, cards drop their border |
+
+The seven colors go together. An unknown role or a value that names nothing fails the build.
 
 ## Version and latest changes
 

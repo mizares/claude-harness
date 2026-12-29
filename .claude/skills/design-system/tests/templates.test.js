@@ -32,7 +32,7 @@ test('the stylesheet and the demo', (t) => {
 
   const demo = read(folder, 'demo/index.html');
   assert.equal(demo.match(/<iframe [^>]*srcdoc=/g).length, 3);
-  for (const theme of ['day', 'night']) assert.ok(demo.includes(`<option value="${theme}"`));
+  assert.ok(demo.includes('data-dark="night" data-light="day"'));
   assert.ok(demo.includes('../dist/lumbre.css'));
   assert.ok(demo.includes('height: 140px'));
 });
@@ -44,6 +44,8 @@ test('families and fonts are optional', (t) => {
   writeFileSync(join(folder, 'tokens/tokens.json'), JSON.stringify(tokens));
   rmSync(join(folder, 'components/fonts.css'));
   edit(folder, 'components/base.css', '  font-family: var(--font-body);\n', '');
+  // The demo page only loses the role that named the deleted family.
+  edit(folder, 'design-system.config.json', '    "font": "body",\n', '');
   assert.equal(build(folder).status, 0);
   const result = check(folder);
   assert.equal(result.status, 0, result.text);
@@ -70,7 +72,7 @@ const PUBLISHED = '<p><strong>Versión 2.1.0</strong> · <time datetime="2026-01
 test('the demo opens with the published version and its changes', (t) => {
   const demo = read(assemble(t), 'demo/index.html');
   assert.ok(demo.includes(`${PUBLISHED}\n<h2>Últimos cambios</h2>\n<h3>Añadido</h3>\n<ul>\n<li>Componente notice.</li>`));
-  assert.ok(demo.indexOf('class="release"') < demo.indexOf('<h2>Color</h2>'));
+  assert.ok(demo.indexOf('class="release"') < demo.indexOf('<h3>Color</h3>'));
 });
 
 test('unreleased changes are labelled and keep the published version and date', (t) => {
@@ -167,6 +169,12 @@ const INVALID = [
   ['an unknown config key', 'design-system.config.json', '"prefix"', '"colour": 1, "prefix"', /config\.json: "colour" is not a known key/],
   ['an unknown default theme', 'design-system.config.json', '"defaultTheme": "day"', '"defaultTheme": "dusk"', /config\.json: "defaultTheme"/],
   ['a component out of the order', 'design-system.config.json', '"tag", ', '', /does not list component "tag"/],
+  ['an unknown demo role', 'design-system.config.json', '"accentSoft"', '"glint": "ink", "accentSoft"', /config\.json: "demo\.glint" is not a known role/],
+  ['a missing demo color', 'design-system.config.json', '    "muted": "ink",\n', '', /config\.json: "demo\.muted" is missing/],
+  ['a demo color that is not a token', 'design-system.config.json', '"surface": "paper"', '"surface": "#fff"', /config\.json: "demo\.surface" must name a color token/],
+  ['an unknown demo font', 'design-system.config.json', '"font": "body"', '"font": "Georgia"', /config\.json: "demo\.font" must name a family of type\.families/],
+  ['an unknown demo radius', 'design-system.config.json', '"radius": "corner"', '"radius": "gap-s"', /config\.json: "demo\.radius" must name a token of the "radius" family/],
+  ['an unknown demo shadow', 'design-system.config.json', '"shadow": "lift"', '"shadow": "0 0 1px red"', /config\.json: "demo\.shadow" must name a token of the "shadow" family/],
 ];
 
 for (const [name, file, from, to, message] of INVALID) {

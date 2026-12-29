@@ -12,6 +12,9 @@ const CONFIG_KEYS = [
   'name', 'slug', 'language', 'defaultTheme', 'prefix',
   'componentOrder', 'allowedLiterals', 'contrast', 'classExceptions',
 ];
+const OPTIONAL_KEYS = ['demo'];
+// Roles of the demo page. The colors come together: mixed with system colors, text could not be read.
+export const DEMO_COLORS = ['background', 'surface', 'text', 'muted', 'accent', 'accentSoft', 'border'];
 const NAME = /^[A-Za-z0-9][\w-]*$/;
 const TYPE_PROPERTIES = ['fontSize', 'lineHeight', 'fontWeight', 'letterSpacing'];
 
@@ -126,13 +129,32 @@ export function readJson(root, file) {
   }
 }
 
-function readConfig(root, themes) {
+// Roles only accept names of existing tokens, so no free CSS enters the page through them.
+function checkDemo(demo, tokens, fail) {
+  if (!isObject(demo)) return fail('demo', 'must be an object');
+  const family = (key) => tokens.others.find((item) => item.key === key)?.tokens.map(({ name }) => name) ?? [];
+  const colors = [tokens.colors.map(({ name }) => name), 'a color token'];
+  const roles = {
+    ...Object.fromEntries(DEMO_COLORS.map((role) => [role, colors])),
+    font: [tokens.families.map(([key]) => key), 'a family of type.families'],
+    radius: [family('radius'), 'a token of the "radius" family'],
+    shadow: [family('shadow'), 'a token of the "shadow" family'],
+  };
+  for (const [role, value] of Object.entries(demo)) {
+    if (!Object.hasOwn(roles, role)) fail(`demo.${role}`, 'is not a known role');
+    else if (!roles[role][0].includes(value)) fail(`demo.${role}`, `must name ${roles[role][1]}`);
+  }
+  for (const role of DEMO_COLORS) if (demo[role] === undefined) fail(`demo.${role}`, 'is missing');
+}
+
+function readConfig(root, tokens) {
+  const { themes } = tokens;
   const config = readJson(root, CONFIG_FILE);
   const problems = [];
   const fail = (key, problem) => problems.push(`${CONFIG_FILE}: "${key}" ${problem}`);
   if (!isObject(config)) throw new Error(`${CONFIG_FILE}: must be an object`);
 
-  for (const key of Object.keys(config)) if (!CONFIG_KEYS.includes(key)) fail(key, 'is not a known key');
+  for (const key of Object.keys(config)) if (![...CONFIG_KEYS, ...OPTIONAL_KEYS].includes(key)) fail(key, 'is not a known key');
   for (const key of CONFIG_KEYS) if (config[key] === undefined) fail(key, 'is missing');
   if (problems.length) throw new Error(problems.join('\n'));
 
@@ -155,6 +177,7 @@ function readConfig(root, themes) {
     fail('contrast.pairs', 'must be a list of { fg, bg, min }, with an optional "themes" list of theme ids');
   if (!Array.isArray(known) || !known.every((entry) => isObject(entry) && entry.fg && entry.bg && entry.theme && entry.ratio > 0))
     fail('contrast.known', 'must be a list of { fg, bg, theme, ratio }');
+  if (config.demo !== undefined) checkDemo(config.demo, tokens, fail);
 
   if (problems.length) throw new Error(problems.join('\n'));
   return config;
@@ -199,7 +222,7 @@ function readComponents(root, order) {
 
 export function loadSystem(root = ROOT) {
   const tokens = readTokens(readJson(root, TOKENS_FILE));
-  const config = readConfig(root, tokens.themes);
+  const config = readConfig(root, tokens);
   return {
     root,
     config,

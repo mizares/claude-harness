@@ -15,5 +15,17 @@
     ],
     "known": [{ "fg": "soft", "bg": "paper", "theme": "day", "ratio": 2.66 }]
   },
-  "classExceptions": { "is-busy": "Set by the app while an action runs" }
+  "classExceptions": { "is-busy": "Set by the app while an action runs" },
+  "demo": {
+    "background": "paper",
+    "surface": "paper",
+    "text": "ink",
+    "muted": "ink",
+    "accent": "ember",
+    "accentSoft": "paper",
+    "border": "moss",
+    "font": "body",
+    "radius": "corner",
+    "shadow": "lift"
+  }
 }

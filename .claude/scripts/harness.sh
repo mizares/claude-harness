@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
 # Copia archivos genéricos de .claude/ entre un proyecto y la plantilla.
+# pull trae además .vscode/settings.json.
 # Nunca borra archivos, ni hace commit o push.
 
 set -euo pipefail
@@ -24,6 +25,9 @@ Rutas relativas a .claude/ (archivos o carpetas):
   CLAUDE.md, rules/, skills/, agents/, hooks/, scripts/
   settings.json solo muestra las diferencias; pull lo crea si no existe.
   pull sin rutas crea además PROJECT.md si no existe.
+
+Solo en pull, y relativa a la raíz del proyecto: .vscode/settings.json
+  Se reemplaza entero: los ajustes personales van en los de usuario de VS Code.
 
 push busca la plantilla en ../claude-harness; para usar otra ubicación:
   HARNESS_DIR=/ruta/a/claude-harness .claude/scripts/harness.sh push rules/mi-regla.md
@@ -49,7 +53,7 @@ download() {
   tar -xzf "$tmp/template.tar.gz" -C "$tmp/src" --strip-components=1 || fail "no se pudo extraer $TARBALL"
 }
 
-# Pregunta antes de sobrescribir. Recibe pares «ruta relativa a .claude/» y «marca».
+# Pregunta antes de sobrescribir. Recibe pares «ruta relativa a la raíz» y «marca».
 # Usa /dev/tty porque por tubería (curl | bash) stdin es el propio script.
 confirm_replace() {
   local src=$1 dest=$2 answer i
@@ -62,7 +66,7 @@ confirm_replace() {
   {
     echo "Se sobrescribirán estos archivos:"
     for ((i = 0; i < ${#files[@]}; i += 2)); do
-      echo "  .claude/${files[i]}${files[i + 1]}"
+      echo "  ${files[i]}${files[i + 1]}"
     done
   } >/dev/tty
 
@@ -78,7 +82,7 @@ confirm_replace() {
         for ((i = 0; i < ${#files[@]}; i += 2)); do
           # git diff sale con 1 cuando hay diferencias.
           git --no-pager diff --no-index --no-ext-diff -- \
-            "$dest/.claude/${files[i]}" "$src/.claude/${files[i]}" >/dev/tty || true
+            "$dest/${files[i]}" "$src/${files[i]}" >/dev/tty || true
         done
         ;;
     esac
@@ -117,6 +121,11 @@ main() {
   local arg path settings=false
   local paths=()
   for arg in ${1+"$@"}; do
+    # La única ruta fuera de .claude/; no se acepta en push.
+    if [ "$mode" = pull ] && [ "${arg#./}" = .vscode/settings.json ]; then
+      paths+=(.vscode/settings.json)
+      continue
+    fi
     path=${arg#./}
     path=${path#.claude/}
     while [ "$path" != "${path%/}" ]; do path=${path%/}; done
@@ -126,7 +135,7 @@ main() {
     esac
     case "$path" in
       settings.json) settings=true ;;
-      CLAUDE.md | rules | rules/* | skills | skills/* | agents | agents/* | hooks | hooks/* | scripts | scripts/*) paths+=("$path") ;;
+      CLAUDE.md | rules | rules/* | skills | skills/* | agents | agents/* | hooks | hooks/* | scripts | scripts/*) paths+=(".claude/$path") ;;
       *) fail "ruta no permitida: $arg (es propia de cada proyecto o no es genérica)" ;;
     esac
   done
@@ -163,8 +172,9 @@ main() {
 
   if $full; then
     for path in CLAUDE.md rules skills agents hooks scripts; do
-      if [ -e "$src/.claude/$path" ]; then paths+=("$path"); fi
+      if [ -e "$src/.claude/$path" ]; then paths+=(".claude/$path"); fi
     done
+    if [ "$mode" = pull ] && [ -e "$src/.vscode/settings.json" ]; then paths+=(.vscode/settings.json); fi
     settings=true
     if [ ! -e "$dest/.claude/PROJECT.md" ] && [ ! -L "$dest/.claude/PROJECT.md" ]; then
       create+=(PROJECT.md)
@@ -189,16 +199,26 @@ main() {
     done
   fi
 
+  # Las rutas de paths son relativas a la raíz; en los mensajes se omite .claude/.
   if [ ${#paths[@]} -gt 0 ]; then
+    local parent
     for path in "${paths[@]}"; do
-      from=$src/.claude/$path
-      to=$dest/.claude/$path
+      from=$src/$path
+      to=$dest/$path
       [ -e "$from" ] || fail "no existe en el origen: $from"
       if [ -e "$to" ]; then
-        if [ -d "$from" ] && [ ! -d "$to" ]; then fail "carpeta en el origen, archivo en el destino: $path"; fi
-        if [ ! -d "$from" ] && [ -d "$to" ]; then fail "archivo en el origen, carpeta en el destino: $path"; fi
+        if [ -d "$from" ] && [ ! -d "$to" ]; then fail "carpeta en el origen, archivo en el destino: ${path#.claude/}"; fi
+        if [ ! -d "$from" ] && [ -d "$to" ]; then fail "archivo en el origen, carpeta en el destino: ${path#.claude/}"; fi
       fi
-      specs+=(":(literal).claude/$path")
+      # Un archivo donde va una carpeta haría fallar la copia a medias.
+      parent=$path
+      while [ "$mode" = pull ] && [ "$parent" != "${parent%/*}" ]; do
+        parent=${parent%/*}
+        if [ -e "$dest/$parent" ] || [ -L "$dest/$parent" ]; then
+          [ -d "$dest/$parent" ] || fail "carpeta en el origen, archivo en el destino: ${parent#.claude/}"
+        fi
+      done
+      specs+=(":(literal)$path")
     done
   fi
 
@@ -216,26 +236,26 @@ $pending"
     if [ ${#paths[@]} -gt 0 ]; then
       for path in "${paths[@]}"; do
         while IFS= read -r rel; do
-          from=$src/.claude/$rel
-          to=$dest/.claude/$rel
+          from=$src/$rel
+          to=$dest/$rel
           if [ -e "$to" ] || [ -L "$to" ]; then
             if [ -d "$from" ]; then
               if [ -d "$to" ]; then
                 # rsync cambiaría por una carpeta un enlace que esté dentro de la ruta copiada.
                 [ "$mode" = push ] || [ "$rel" = "$path" ] || [ ! -L "$to" ] ||
-                  fail "carpeta en el origen, enlace en el destino: $rel"
+                  fail "carpeta en el origen, enlace en el destino: ${rel#.claude/}"
                 continue
               fi
-              [ "$mode" = push ] || fail "carpeta en el origen, archivo en el destino: $rel"
+              [ "$mode" = push ] || fail "carpeta en el origen, archivo en el destino: ${rel#.claude/}"
             else
-              [ "$mode" = push ] || [ ! -d "$to" ] || fail "archivo en el origen, carpeta en el destino: $rel"
+              [ "$mode" = push ] || [ ! -d "$to" ] || fail "archivo en el origen, carpeta en el destino: ${rel#.claude/}"
               if cmp -s "$from" "$to"; then continue; fi
             fi
             mark=""
-            git -C "$dest" ls-files --error-unmatch -- ":(literal).claude/$rel" >/dev/null 2>&1 || {
+            git -C "$dest" ls-files --error-unmatch -- ":(literal)$rel" >/dev/null 2>&1 || {
               mark="  (git no lo puede recuperar)"
               unsafe="$unsafe
-  .claude/$rel"
+  $rel"
             }
             # Dos rutas pedidas pueden incluir el mismo archivo.
             case "$seen" in
@@ -245,11 +265,11 @@ $pending"
                 replaced+=("$rel" "$mark")
                 ;;
             esac
-          elif [ ! -d "$from" ] && git -C "$dest" check-ignore -q -- ".claude/$rel" 2>/dev/null; then
+          elif [ ! -d "$from" ] && git -C "$dest" check-ignore -q -- "$rel" 2>/dev/null; then
             hidden="$hidden
-  .claude/$rel"
+  $rel"
           fi
-        done < <(cd "$src/.claude" && find "$path" ! -name .DS_Store ! -name __pycache__ ! -path '*/__pycache__/*')
+        done < <(cd "$src" && find "$path" ! -name .DS_Store ! -name __pycache__ ! -path '*/__pycache__/*')
       done
     fi
     if [ "$mode" = push ]; then
@@ -271,8 +291,8 @@ $pending"
 
     if [ ${#paths[@]} -gt 0 ]; then
       for path in "${paths[@]}"; do
-        from=$src/.claude/$path
-        to=$dest/.claude/$path
+        from=$src/$path
+        to=$dest/$path
         mkdir -p "$(dirname "$to")"
         if [ -d "$from" ]; then
           rsync -ac --exclude .DS_Store --exclude __pycache__ "$from/" "$to/"

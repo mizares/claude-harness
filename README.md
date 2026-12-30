@@ -56,7 +56,8 @@ git diff
 
 - El proyecto debe ser un repo git sin cambios sin commit en lo que se actualiza.
 - Sobrescribe los archivos con el mismo nombre, incluido `CLAUDE.md`: lo propio del proyecto va en `PROJECT.md`. Antes de sobrescribir archivos distintos, los lista y pide confirmación (`y/N`; `d` muestra las diferencias); señala los que git no puede recuperar, como los ignorados, para que los respaldes antes. Sin terminal para responder, no cambia nada.
-- No borra archivos ni toca `spec/`, `docs/`, `README.md`, `.gitignore` o `.vscode/`.
+- Actualiza `.vscode/settings.json` reemplazando el archivo entero: los valores propios del proyecto que tenga (p. ej. el puerto de Live Server o los colores de Peacock) se pierden. Los ajustes personales van en los ajustes de usuario de VS Code.
+- No borra archivos ni toca `spec/`, `docs/`, `README.md`, `.gitignore` ni el resto de `.vscode/`.
 - Crea `PROJECT.md` y `settings.json` si no existen. Completa `PROJECT.md`.
 - Un `settings.json` existente no se modifica: muestra las diferencias para pasarlas a mano. Un hook nuevo necesita su entrada ahí.
 - Si la configuración compartida está en `.claude/settings.local.json`, renómbralo a `settings.json` antes del `pull`.
@@ -67,7 +68,7 @@ Actualizar la plantilla no cambia ningún proyecto hasta que ejecutes `pull` en 
 
 ## Sincronizar con la plantilla
 
-Se ejecuta desde el proyecto. `push` copia del proyecto a un clon local de la plantilla; `pull`, de GitHub al proyecto. Las rutas son archivos o carpetas relativos a `.claude/`:
+Se ejecuta desde el proyecto. `push` copia del proyecto a un clon local de la plantilla; `pull`, de GitHub al proyecto. Las rutas son archivos o carpetas relativos a `.claude/`; `pull` acepta además `.vscode/settings.json`, relativa a la raíz:
 
 ```bash
 # Proyecto → clon de la plantilla
@@ -77,6 +78,7 @@ Se ejecuta desde el proyecto. `push` copia del proyecto a un clon local de la pl
 # GitHub → proyecto
 .claude/scripts/harness.sh pull                  # todo
 .claude/scripts/harness.sh pull skills/mi-skill  # solo esas rutas
+.claude/scripts/harness.sh pull .vscode/settings.json
 ```
 
 Después de un `push`, revisa y confirma en la plantilla:
@@ -93,6 +95,7 @@ git push
 Ayuda: `.claude/scripts/harness.sh --help`
 
 - Acepta `CLAUDE.md`, `rules/`, `skills/`, `agents/`, `hooks/` y `scripts/`. Rechaza `PROJECT.md`, `spec/` y `docs/`.
+- De `.vscode/` solo acepta `settings.json`, y solo en `pull`.
 - La copia sobrescribe el destino, aunque el origen sea más antiguo, y nunca borra archivos.
 - Ante un archivo distinto en el destino, `pull` pide confirmación; `push` se detiene si git lo ignora.
 - Se detiene si esas rutas tienen cambios sin commit en el destino.

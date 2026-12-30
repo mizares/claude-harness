@@ -118,7 +118,7 @@ Hay dos configuraciones distintas:
 | Archivos               | Qué es                                                  | Cómo se aplica                        |
 | ---------------------- | ------------------------------------------------------- | ------------------------------------- |
 | `.vscode/settings.json` | Ajustes del proyecto                                   | El editor, al abrir la carpeta; `harness.sh pull` la distribuye |
-| `.vscode/user/`        | Tu configuración personal: ajustes, atajos y extensiones | Solo con `install.sh`                 |
+| `.vscode/user/`        | Tu configuración personal: ajustes, atajos y extensiones | Solo con `editor.sh`                  |
 
 Sirve para RSCode y VS Code, solo en macOS. La orden `rscode` debe estar en el `PATH`; para VS Code basta `code` en el `PATH` o la aplicación en `/Applications`.
 
@@ -127,19 +127,19 @@ Sirve para RSCode y VS Code, solo en macOS. La orden `rscode` debe estar en el `
 ```bash
 git clone https://github.com/mizares/claude-harness.git
 cd claude-harness
-.vscode/user/install.sh rscode   # o vscode
+.vscode/user/editor.sh install rscode   # o vscode
 ```
 
 En un clon que ya tienes, actualízalo antes para instalar la última versión:
 
 ```bash
 git pull
-.vscode/user/install.sh rscode
+.vscode/user/editor.sh install rscode
 ```
 
 **Instalar deja el editor igual que el repositorio:**
 
-- Sobrescribe `settings.json` y `keybindings.json` enteros. Lo que hayas cambiado en el editor y no hayas guardado con `--save` deja de aplicarse.
+- Sobrescribe `settings.json` y `keybindings.json` enteros. Lo que hayas cambiado en el editor y no hayas guardado con `save` deja de aplicarse.
 - Instala las extensiones que faltan y **desinstala las que no están en `extensions.txt`**.
 - Antes muestra lo que va a hacer y pide confirmación (`y/N`; `d` muestra las diferencias). Sin terminal para responder, no cambia nada.
 - Cada archivo que reemplaza queda copiado al lado, como `<archivo>.bak-AAAAMMDD-HHMMSS`. Las copias no se borran solas. De las extensiones no hay copia: anota las que se desinstalan si quieres recuperarlas.
@@ -147,7 +147,7 @@ git pull
 ### Guardar cambios del editor
 
 ```bash
-.vscode/user/install.sh --save rscode   # o vscode
+.vscode/user/editor.sh save rscode   # o vscode
 git diff
 ```
 

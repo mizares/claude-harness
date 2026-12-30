@@ -13,13 +13,13 @@ tmp=""
 
 usage() {
   cat <<'EOF'
-Uso: .vscode/user/install.sh rscode|vscode
-     .vscode/user/install.sh --save rscode|vscode
+Uso: .vscode/user/editor.sh install rscode|vscode
+     .vscode/user/editor.sh save rscode|vscode
 
-  Sin --save   repositorio → editor. Deja el editor igual que el repositorio:
-               sobrescribe settings.json y keybindings.json (con copia de seguridad),
-               instala las extensiones que faltan y DESINSTALA las que no están en la lista.
-  --save       editor → repositorio. Muestra las diferencias antes de guardar.
+  install   repositorio → editor. Deja el editor igual que el repositorio:
+            sobrescribe settings.json y keybindings.json (con copia de seguridad),
+            instala las extensiones que faltan y DESINSTALA las que no están en la lista.
+  save      editor → repositorio. Muestra las diferencias antes de guardar.
 
 Ambos piden confirmación antes de cambiar algo.
 EOF
@@ -351,12 +351,16 @@ save_config() {
 }
 
 main() {
-  local save=false
   case "${1:-}" in
     -h | --help) usage; exit 0 ;;
-    --save) save=true; shift ;;
   esac
-  [ $# -eq 1 ] || { usage >&2; exit 1; }
+  [ $# -eq 2 ] || { usage >&2; exit 1; }
+  local action=$1
+  shift
+  case "$action" in
+    install | save) ;;
+    *) usage >&2; exit 1 ;;
+  esac
   case "$1" in
     rscode | vscode) ;;
     *) usage >&2; exit 1 ;;
@@ -379,7 +383,7 @@ main() {
     fi
   fi
 
-  if $save; then
+  if [ "$action" = save ]; then
     save_config
   else
     install_config

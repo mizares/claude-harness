@@ -13,7 +13,8 @@ usage() {
 Uso: .claude/scripts/harness.sh pull [ruta...]
      .claude/scripts/harness.sh push <ruta> [ruta...]
 
-  pull   plantilla (GitHub) → proyecto; sin rutas, lo actualiza todo
+  pull   plantilla (GitHub) → proyecto; sin rutas, lo actualiza todo.
+         Antes de sobrescribir archivos distintos, pide confirmación.
   push   proyecto → plantilla local
 
 Sin el script en el proyecto, desde su raíz:
@@ -46,6 +47,45 @@ download() {
   curl -fsSL "$TARBALL" -o "$tmp/template.tar.gz" || fail "no se pudo descargar $TARBALL"
   mkdir "$tmp/src"
   tar -xzf "$tmp/template.tar.gz" -C "$tmp/src" --strip-components=1 || fail "no se pudo extraer $TARBALL"
+}
+
+# Pregunta antes de sobrescribir. Recibe pares «ruta relativa a .claude/» y «marca».
+# Usa /dev/tty porque por tubería (curl | bash) stdin es el propio script.
+confirm_replace() {
+  local src=$1 dest=$2 answer i
+  shift 2
+  local files=("$@")
+
+  (: </dev/tty >/dev/tty) 2>/dev/null ||
+    fail "hay archivos que se sobrescribirían y no hay terminal para confirmarlo; no se cambió nada"
+
+  {
+    echo "Se sobrescribirán estos archivos:"
+    for ((i = 0; i < ${#files[@]}; i += 2)); do
+      echo "  .claude/${files[i]}${files[i + 1]}"
+    done
+  } >/dev/tty
+
+  while true; do
+    printf '¿Sobrescribirlos? [y/N, d = ver diferencias] ' >/dev/tty
+    answer=""
+    read -r answer </dev/tty || answer=n
+    case "$answer" in
+      [yY]) return 0 ;;
+      "" | [nN]) break ;;
+      [dD])
+        echo "Diferencias (- proyecto, + plantilla):" >/dev/tty
+        for ((i = 0; i < ${#files[@]}; i += 2)); do
+          # git diff sale con 1 cuando hay diferencias.
+          git --no-pager diff --no-index --no-ext-diff -- \
+            "$dest/.claude/${files[i]}" "$src/.claude/${files[i]}" >/dev/tty || true
+        done
+        ;;
+    esac
+  done
+
+  echo "Cancelado: no se cambió nada." >&2
+  exit 1
 }
 
 main() {
@@ -171,7 +211,8 @@ main() {
 $pending"
 
     # git status no muestra los archivos ignorados: sobrescribir uno sería irrecuperable.
-    local rel unsafe="" hidden=""
+    local rel mark unsafe="" hidden="" seen=$'\n'
+    local replaced=()
     if [ ${#paths[@]} -gt 0 ]; then
       for path in "${paths[@]}"; do
         while IFS= read -r rel; do
@@ -179,13 +220,31 @@ $pending"
           to=$dest/.claude/$rel
           if [ -e "$to" ] || [ -L "$to" ]; then
             if [ -d "$from" ]; then
-              [ ! -d "$to" ] || continue
-            elif cmp -s "$from" "$to"; then
-              continue
+              if [ -d "$to" ]; then
+                # rsync cambiaría por una carpeta un enlace que esté dentro de la ruta copiada.
+                [ "$mode" = push ] || [ "$rel" = "$path" ] || [ ! -L "$to" ] ||
+                  fail "carpeta en el origen, enlace en el destino: $rel"
+                continue
+              fi
+              [ "$mode" = push ] || fail "carpeta en el origen, archivo en el destino: $rel"
+            else
+              [ "$mode" = push ] || [ ! -d "$to" ] || fail "archivo en el origen, carpeta en el destino: $rel"
+              if cmp -s "$from" "$to"; then continue; fi
             fi
-            git -C "$dest" ls-files --error-unmatch -- ":(literal).claude/$rel" >/dev/null 2>&1 ||
+            mark=""
+            git -C "$dest" ls-files --error-unmatch -- ":(literal).claude/$rel" >/dev/null 2>&1 || {
+              mark="  (git no lo puede recuperar)"
               unsafe="$unsafe
   .claude/$rel"
+            }
+            # Dos rutas pedidas pueden incluir el mismo archivo.
+            case "$seen" in
+              *$'\n'"$rel"$'\n'*) ;;
+              *)
+                seen="$seen$rel"$'\n'
+                replaced+=("$rel" "$mark")
+                ;;
+            esac
           elif [ ! -d "$from" ] && git -C "$dest" check-ignore -q -- ".claude/$rel" 2>/dev/null; then
             hidden="$hidden
   .claude/$rel"
@@ -193,7 +252,11 @@ $pending"
         done < <(cd "$src/.claude" && find "$path" ! -name .DS_Store ! -name __pycache__ ! -path '*/__pycache__/*')
       done
     fi
-    [ -z "$unsafe" ] || fail "se sobrescribirían archivos ignorados por git en $dest (no se podrían recuperar):$unsafe"
+    if [ "$mode" = push ]; then
+      [ -z "$unsafe" ] || fail "se sobrescribirían archivos ignorados por git en $dest (no se podrían recuperar):$unsafe"
+    elif [ ${#replaced[@]} -gt 0 ]; then
+      confirm_replace "$src" "$dest" "${replaced[@]}"
+    fi
 
     if [ ${#create[@]} -gt 0 ]; then
       mkdir -p "$dest/.claude"

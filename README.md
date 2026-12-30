@@ -55,7 +55,7 @@ git diff
 ```
 
 - El proyecto debe ser un repo git sin cambios sin commit en lo que se actualiza.
-- Sobrescribe los archivos con el mismo nombre, incluido `CLAUDE.md`: lo propio del proyecto va en `PROJECT.md`. Si alguno de ellos está ignorado por git, se detiene.
+- Sobrescribe los archivos con el mismo nombre, incluido `CLAUDE.md`: lo propio del proyecto va en `PROJECT.md`. Antes de sobrescribir archivos distintos, los lista y pide confirmación (`y/N`; `d` muestra las diferencias); señala los que git no puede recuperar, como los ignorados, para que los respaldes antes. Sin terminal para responder, no cambia nada.
 - No borra archivos ni toca `spec/`, `docs/`, `README.md`, `.gitignore` o `.vscode/`.
 - Crea `PROJECT.md` y `settings.json` si no existen. Completa `PROJECT.md`.
 - Un `settings.json` existente no se modifica: muestra las diferencias para pasarlas a mano. Un hook nuevo necesita su entrada ahí.
@@ -94,6 +94,7 @@ Ayuda: `.claude/scripts/harness.sh --help`
 
 - Acepta `CLAUDE.md`, `rules/`, `skills/`, `agents/`, `hooks/` y `scripts/`. Rechaza `PROJECT.md`, `spec/` y `docs/`.
 - La copia sobrescribe el destino, aunque el origen sea más antiguo, y nunca borra archivos.
+- Ante un archivo distinto en el destino, `pull` pide confirmación; `push` se detiene si git lo ignora.
 - Se detiene si esas rutas tienen cambios sin commit en el destino.
 - `settings.json` solo muestra las diferencias; `pull` lo crea si no existe.
 - No hace commit ni push. La plantilla es pública: revisa que no haya contexto del proyecto antes de confirmar.

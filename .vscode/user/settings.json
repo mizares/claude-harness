@@ -88,8 +88,6 @@
         "editor.defaultFormatter": "vscode.html-language-features"
     },
     "editor.minimap.showSlider": "always",
-    "security.workspace.trust.untrustedFiles": "open",
-    "security.promptForLocalFileProtocolHandling": false,
     "workbench.secondarySideBar.defaultVisibility": "visible",
     "claudeCode.preferredLocation": "panel",
     "window.zoomLevel": 1,

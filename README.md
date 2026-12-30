@@ -1,6 +1,6 @@
 # claude-harness
 
-Plantilla base para iniciar proyectos con Claude Code: reglas, skills, agents, hooks y configuración de VS Code.
+Plantilla base para iniciar proyectos con Claude Code: reglas, skills, agents, hooks y configuración de VS Code. También guarda la [configuración personal del editor](#configuración-personal-del-editor).
 
 ## Crear un proyecto
 
@@ -36,7 +36,8 @@ gh repo create mi-proyecto --private --source=. --push
 1. Reemplaza este README por el del proyecto.
 2. Completa `.claude/PROJECT.md`.
 3. Amplía `.gitignore` según el stack.
-4. Si el repo será público, configura el email antes del primer commit:
+4. Borra `.vscode/user/`: es la configuración personal del editor y no es parte del proyecto.
+5. Si el repo será público, configura el email antes del primer commit:
    `git config user.email "61763448+mizares@users.noreply.github.com"`
 
 ## Usar en un proyecto existente
@@ -56,7 +57,7 @@ git diff
 
 - El proyecto debe ser un repo git sin cambios sin commit en lo que se actualiza.
 - Sobrescribe los archivos con el mismo nombre, incluido `CLAUDE.md`: lo propio del proyecto va en `PROJECT.md`. Antes de sobrescribir archivos distintos, los lista y pide confirmación (`y/N`; `d` muestra las diferencias); señala los que git no puede recuperar, como los ignorados, para que los respaldes antes. Sin terminal para responder, no cambia nada.
-- Actualiza `.vscode/settings.json` reemplazando el archivo entero: los valores propios del proyecto que tenga (p. ej. el puerto de Live Server o los colores de Peacock) se pierden. Los ajustes personales van en los ajustes de usuario de VS Code.
+- Actualiza `.vscode/settings.json` reemplazando el archivo entero: los valores propios del proyecto que tenga (p. ej. el puerto de Live Server o los colores de Peacock) se pierden. Los ajustes personales van en los ajustes de usuario del editor (ver [Configuración personal del editor](#configuración-personal-del-editor)).
 - No borra archivos ni toca `spec/`, `docs/`, `README.md`, `.gitignore` ni el resto de `.vscode/`.
 - Crea `PROJECT.md` y `settings.json` si no existen. Completa `PROJECT.md`.
 - Un `settings.json` existente no se modifica: muestra las diferencias para pasarlas a mano. Un hook nuevo necesita su entrada ahí.
@@ -109,6 +110,51 @@ HARNESS_DIR=/ruta/a/claude-harness .claude/scripts/harness.sh push rules/mi-regl
 ```
 
 En `pull`, `HARNESS_DIR` sirve solo para probar cambios de la plantilla sin publicar.
+
+## Configuración personal del editor
+
+Hay dos configuraciones distintas:
+
+| Archivos               | Qué es                                                  | Cómo se aplica                        |
+| ---------------------- | ------------------------------------------------------- | ------------------------------------- |
+| `.vscode/settings.json` | Ajustes del proyecto                                   | El editor, al abrir la carpeta; `harness.sh pull` la distribuye |
+| `.vscode/user/`        | Tu configuración personal: ajustes, atajos y extensiones | Solo con `install.sh`                 |
+
+Sirve para RSCode y VS Code, solo en macOS. La orden `rscode` debe estar en el `PATH`; para VS Code basta `code` en el `PATH` o la aplicación en `/Applications`.
+
+### En un equipo nuevo
+
+```bash
+git clone https://github.com/mizares/claude-harness.git
+cd claude-harness
+.vscode/user/install.sh rscode   # o vscode
+```
+
+En un clon que ya tienes, actualízalo antes para instalar la última versión:
+
+```bash
+git pull
+.vscode/user/install.sh rscode
+```
+
+**Instalar deja el editor igual que el repositorio:**
+
+- Sobrescribe `settings.json` y `keybindings.json` enteros. Lo que hayas cambiado en el editor y no hayas guardado con `--save` deja de aplicarse.
+- Instala las extensiones que faltan y **desinstala las que no están en `extensions.txt`**.
+- Antes muestra lo que va a hacer y pide confirmación (`y/N`; `d` muestra las diferencias). Sin terminal para responder, no cambia nada.
+- Cada archivo que reemplaza queda copiado al lado, como `<archivo>.bak-AAAAMMDD-HHMMSS`. Las copias no se borran solas. De las extensiones no hay copia: anota las que se desinstalan si quieres recuperarlas.
+
+### Guardar cambios del editor
+
+```bash
+.vscode/user/install.sh --save rscode   # o vscode
+git diff
+```
+
+- Trae `settings.json`, `keybindings.json` y la lista de extensiones instaladas. Siempre muestra las diferencias y pide confirmación (`y/N`); no hace commit.
+- `extensions.txt` se reescribe ordenado; los comentarios que tenga se pierden.
+- **El repositorio es público.** El script avisa de líneas sospechosas (claves con nombre de secreto, rutas personales, URLs con credenciales), pero no lo detecta todo: revisa las diferencias antes de confirmar y antes del commit.
+- La configuración es una sola para los dos editores: guardar desde uno reemplaza lo guardado desde el otro.
 
 ## Versionado
 

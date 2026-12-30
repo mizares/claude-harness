@@ -1,0 +1,112 @@
+{
+    "git.autofetch": true,
+    "javascript.updateImportsOnFileMove.enabled": "always",
+    "angular.experimental-ivy": true,
+    "explorer.confirmDragAndDrop": false,
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.linkedEditing": true,
+    "editor.guides.bracketPairs": true,
+    "indentRainbow.colors": [
+        "rgba(255,255,64,0.07)",
+        "rgba(127,255,127,0.07)",
+        "rgba(255,127,255,0.07)",
+        "rgba(79,236,236,0.07)"
+    ],
+    "indentRainbow.errorColor": "rgba(151,151,151,0.6)",
+    "workbench.startupEditor": "none",
+    "editor.inlineSuggest.enabled": true,
+    "editor.fastScrollSensitivity": 6,
+    "typescript.updateImportsOnFileMove.enabled": "always",
+    "terminal.integrated.tabs.defaultColor": "terminal.ansiGreen",
+    "editor.fontFamily": "'Cascadia Code PL', Consolas, 'Courier New', monospace",
+    "editor.fontLigatures": true,
+    "editor.fontWeight": 350,
+    "terminal.integrated.fontSize": 14,
+    "terminal.integrated.fontWeight": 350,
+    "files.watcherExclude": {
+        "**/.git/objects/**": true,
+        "**/node_modules/**": true
+    },
+    "[jsonc]": {
+        "editor.defaultFormatter": "vscode.json-language-features"
+    },
+    "[typescript]": {
+        "editor.defaultFormatter": "vscode.typescript-language-features"
+    },
+    "[json]": {
+        "editor.defaultFormatter": "vscode.json-language-features"
+    },
+    "[html]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[javascript]": {
+        "editor.defaultFormatter": "vscode.typescript-language-features"
+    },
+    "[css]": {
+        "editor.defaultFormatter": "vscode.css-language-features"
+    },
+    "[scss]": {
+        "editor.suggest.insertMode": "replace",
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "window.newWindowDimensions": "maximized",
+    "editor.minimap.maxColumn": 100,
+    "editor.cursorSmoothCaretAnimation": "on",
+    "editor.cursorBlinking": "expand",
+    "window.restoreFullscreen": true,
+    "terminal.integrated.allowChords": false,
+    "terminal.integrated.tabs.title": "${local}",
+    "terminal.integrated.tabs.description": "${workspaceFolder}",
+    "editor.fontVariations": false,
+    "security.allowedUNCHosts": [
+        "wsl.localhost"
+    ],
+    "[typescriptreact]": {
+        "editor.defaultFormatter": "vscode.typescript-language-features"
+    },
+    "eslint.codeActionsOnSave.rules": null,
+    "workbench.tree.enableStickyScroll": true,
+    "editor.bracketPairColorization.independentColorPoolPerBracketType": true,
+    "diffEditor.ignoreTrimWhitespace": false,
+    "git.openRepositoryInParentFolders": "always",
+    "editor.formatOnSaveMode": "modifications",
+    "editor.codeActionsOnSave": {},
+    "editor.rulers": [
+        {
+            "column": 120,
+            "color": "#825899"
+        }
+    ],
+    "editor.fontSize": 13,
+    "prettier.printWidth": 120,
+    "workbench.sideBar.location": "right",
+    "workbench.activityBar.location": "top",
+    "workbench.iconTheme": "material-icon-theme",
+    "scm.showHistoryGraph": false,
+    "git.ignoreRebaseWarning": true,
+    "[handlebars]": {
+        "editor.defaultFormatter": "vscode.html-language-features"
+    },
+    "editor.minimap.showSlider": "always",
+    "security.workspace.trust.untrustedFiles": "open",
+    "security.promptForLocalFileProtocolHandling": false,
+    "workbench.secondarySideBar.defaultVisibility": "visible",
+    "claudeCode.preferredLocation": "panel",
+    "window.zoomLevel": 1,
+    "[go]": {
+        "editor.defaultFormatter": "golang.go"
+    },
+    "window.systemColorTheme": "auto",
+    "window.autoDetectColorScheme": true,
+    "workbench.preferredDarkColorTheme": "Dracula Theme Soft",
+    "git.suggestSmartCommit": false,
+    "claudeCode.hideOnboarding": true,
+    "explorer.confirmDelete": false,
+    "claudeCode.newLook": true,
+    "telemetry.feedback.enabled": false,
+    "eslint.execArgv": null,
+    "workbench.settings.applyToAllProfiles": [
+        
+    ],
+    "network.meteredConnection": "off"
+}

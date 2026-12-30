@@ -26,7 +26,8 @@
     "commandCenter.foreground": "#e7e7e7",
     "statusBar.debuggingBackground": "#2b0f2a",
     "statusBar.debuggingForeground": "#e7e7e7",
-    "statusBar.inactiveBackground": "#2b0f2a"
+    "statusBar.inactiveBackground": "#2b0f2a",
+    "modernActivityBarItem.activeForeground": "#e7e7e7"
   },
   "peacock.color": "#2B0F2A",
   // --- Formateador general ---
@@ -66,5 +67,11 @@
   // --- Archivos asociados al formateador HTML (templates Angular) ---
   "files.associations": {
     "*.component.html": "html"
-  }
+  },
+  // --- Terminal 
+  "terminal.integrated.defaultLocation": "editor",
+  "workbench.startupEditor": "none",
+  "git.decorations.enabled": true,
+  "explorer.decorations.colors": true,
+  "explorer.decorations.badges": true
 }

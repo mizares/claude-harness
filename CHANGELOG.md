@@ -4,6 +4,17 @@ Cambios que nota quien usa la plantilla. El formato sigue [Keep a Changelog](htt
 
 ## [Sin publicar]
 
+## [1.2.0] - 2027-01-01
+
+### Añadido
+
+- `push -m "<mensaje>"` define el mensaje del commit. Por defecto, `chore(sync): actualizar <rutas>`.
+- `push` avisa si el proyecto tiene una versión anterior a la publicada y marca los archivos que la plantilla también cambió desde entonces.
+
+### Cambiado
+
+- `push` ya no copia los archivos al clon local: publica una rama `sync/…` creada desde el `main` del remoto, después de mostrar lo que será público y pedir confirmación (`y/N/d`). Para integrar el cambio, abre el PR con el enlace que muestra; ya no hagas el commit ni el push a mano en el clon. Necesita terminal, y en el clon un remoto `origin` con permiso de escritura y `user.name` y `user.email` (ver [Proponer cambios con `push`](README.md#proponer-cambios-con-push)).
+
 ## [1.1.0] - 2027-01-01
 
 ### Añadido

@@ -1,23 +1,30 @@
 #!/usr/bin/env bash
 #
 # Copia archivos genéricos de .claude/ entre un proyecto y la plantilla.
-# pull instala la última versión publicada (tag vX.Y.Z) y trae además .vscode/settings.json.
-# Nunca borra archivos, ni hace commit o push.
+# pull instala la última versión publicada (tag vX.Y.Z) y trae además .vscode/settings.json;
+# no hace commit ni push.
+# push publica, tras confirmar, una rama aparte en el remoto de la plantilla para abrir un PR.
+# Nunca borran archivos.
 
 set -euo pipefail
 
 REPO=https://github.com/mizares/claude-harness
 tmp=""
+clone=""
+worktree=""
 
 usage() {
   cat <<'EOF'
 Uso: .claude/scripts/harness.sh pull [ruta...]
-     .claude/scripts/harness.sh push <ruta> [ruta...]
+     .claude/scripts/harness.sh push [-m "<mensaje>"] <ruta> [ruta...]
 
   pull   plantilla (GitHub) → proyecto; sin rutas, lo actualiza todo.
          Instala la última versión publicada y muestra sus cambios.
          Antes de sobrescribir archivos distintos, pide confirmación.
-  push   proyecto → plantilla local
+  push   proyecto → rama nueva en el remoto de la plantilla, para abrir un PR.
+         Muestra lo que será público y pide confirmación (y/N; d = diferencias).
+         No toca la rama, el índice ni los archivos del clon local.
+         Mensaje por defecto: chore(sync): actualizar <rutas>.
 
 Sin el script en el proyecto, desde su raíz:
   curl -fsSL https://raw.githubusercontent.com/mizares/claude-harness/main/.claude/scripts/harness.sh | bash -s pull
@@ -31,7 +38,7 @@ Rutas relativas a .claude/ (archivos o carpetas):
 Solo en pull, y relativa a la raíz del proyecto: .vscode/settings.json
   Se reemplaza entero: los ajustes personales van en los de usuario de VS Code.
 
-push busca la plantilla en ../claude-harness; para usar otra ubicación:
+push usa el clon de la plantilla en ../claude-harness; para usar otra ubicación:
   HARNESS_DIR=/ruta/a/claude-harness .claude/scripts/harness.sh push rules/mi-regla.md
 Con HARNESS_DIR, pull lee de esa copia en disco en lugar de GitHub y anota
 la versión como X.Y.Z+local.
@@ -47,7 +54,26 @@ fail() {
 }
 
 cleanup() {
+  # Una señal durante la limpieza no debe dejarla a medias.
+  trap '' INT TERM HUP
+  if [ -n "$worktree" ]; then
+    # Sin «worktree prune», que también borraría registros ajenos a este script.
+    git -C "$clone" worktree remove --force "$worktree" >/dev/null 2>&1 || {
+      rm -rf "$worktree"
+      git -C "$clone" worktree remove --force "$worktree" >/dev/null 2>&1 || true
+    }
+  fi
   [ -z "$tmp" ] || rm -rf "$tmp"
+}
+
+# Quita los caracteres de control, que el terminal interpretaría.
+printable() {
+  LC_ALL=C tr -d '\000-\010\013-\037\177'
+}
+
+# Escribe el texto entre comillas simples, para poder pegarlo en la terminal.
+quote() {
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
 
 # Indica si el argumento tiene la forma X.Y.Z.
@@ -85,16 +111,23 @@ read_version() {
   if is_version "${line%+local}"; then echo "$line"; fi
 }
 
-# Escribe el tag vX.Y.Z más alto publicado en la plantilla.
-latest_tag() {
-  local refs ref best=""
-  refs=$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "$REPO.git") ||
-    fail "no se pudieron consultar las versiones publicadas en $REPO"
+# Escribe el tag vX.Y.Z más alto de una salida de «git ls-remote --tags --refs»; nada si no hay.
+highest_tag() {
+  local ref best=""
   while read -r _ ref; do
     ref=${ref#refs/tags/}
     is_tag "$ref" || continue
     if [ -z "$best" ] || [ "$(version_cmp "$ref" "$best")" = 1 ]; then best=$ref; fi
-  done <<<"$refs"
+  done <<<"$1"
+  echo "$best"
+}
+
+# Escribe el tag vX.Y.Z más alto publicado en la plantilla.
+latest_tag() {
+  local refs best
+  refs=$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "$REPO.git") ||
+    fail "no se pudieron consultar las versiones publicadas en $REPO"
+  best=$(highest_tag "$refs")
   [ -n "$best" ] || fail "no hay ninguna versión publicada (tag vX.Y.Z) en $REPO"
   echo "$best"
 }
@@ -155,7 +188,7 @@ show_version() {
       echo
       if [ -n "$notes" ]; then
         # El texto viene de la red: sin caracteres de control, que el terminal interpretaría.
-        printf '%s\n' "$notes" | LC_ALL=C tr -d '\000-\010\013-\037\177'
+        printf '%s\n' "$notes" | printable
       else
         echo "El changelog no describe esta versión."
       fi
@@ -203,6 +236,225 @@ confirm_replace() {
   exit 1
 }
 
+# Escribe la ruta del clon local de la plantilla.
+find_harness() {
+  local project=$1 dir=${HARNESS_DIR:-$1/../claude-harness}
+  [ -f "$dir/.claude/CLAUDE.md" ] || fail "no encuentro la plantilla en $dir (usa HARNESS_DIR)"
+  dir=$(cd "$dir" && pwd -P)
+  [ ! "$project" -ef "$dir" ] || fail "ejecútalo desde un proyecto, no desde la plantilla"
+  echo "$dir"
+}
+
+# Quita de una URL el usuario y la contraseña o token que pueda llevar.
+public_url() {
+  printf '%s\n' "$1" | sed -E 's#^([A-Za-z][A-Za-z0-9+.-]*://)[^/]*@#\1#'
+}
+
+# Indica si la URL, ya sin credenciales, es la del repositorio de la plantilla en GitHub.
+is_template_url() {
+  local url=${1%/}
+  case "${url%.git}" in
+    "$REPO" | git@github.com:mizares/claude-harness | ssh://github.com/mizares/claude-harness) return 0 ;;
+  esac
+  return 1
+}
+
+# Escribe el nombre de la rama a partir de la primera ruta pedida.
+branch_name() {
+  local slug
+  slug=$(printf '%s' "${1##*/}" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C tr -cs 'a-z0-9_' '-')
+  slug=${slug#-}
+  slug=${slug:0:40}
+  slug=${slug%-}
+  echo "sync/${slug:-cambio}-$(date +%Y%m%d-%H%M%S)"
+}
+
+# Publica las rutas pedidas (relativas a .claude/) en una rama nueva del remoto de la plantilla.
+# Trabaja en un worktree temporal: no toca la rama, el índice ni los archivos del clon.
+push_changes() {
+  local project=$1 message=$2 settings=$3
+  shift 3
+
+  local harness name path from to parent
+  harness=$(find_harness "$project")
+  [ "$(git -C "$harness" rev-parse --show-toplevel 2>/dev/null)" -ef "$harness" ] ||
+    fail "el destino no es un repo git: $harness"
+  for name in ${1+"$@"}; do
+    [ -e "$project/.claude/$name" ] || fail "no existe en el origen: $project/.claude/$name"
+  done
+  if $settings; then
+    [ -f "$project/.claude/settings.json" ] || fail "no existe en el origen: $project/.claude/settings.json"
+  fi
+  local urls url remote="" is_template=false
+  urls=$(git -C "$harness" remote get-url --push --all origin 2>/dev/null) ||
+    fail "la plantilla de $harness no tiene un remoto origin"
+  while IFS= read -r url; do
+    url=$(public_url "$url")
+    remote="${remote:+$remote, }$url"
+    if is_template_url "$url"; then is_template=true; fi
+  done <<<"$urls"
+
+  trap cleanup EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/harness.XXXXXX")
+  # git -C cambia de directorio: la ruta tiene que ser absoluta.
+  tmp=$(cd "$tmp" && pwd -P)
+
+  git -C "$harness" fetch --quiet --tags origin +refs/heads/main:refs/remotes/origin/main ||
+    fail "no se pudo actualizar main desde origin en $harness"
+  clone=$harness worktree=$tmp/wt
+  git -C "$harness" worktree add --quiet --detach "$worktree" refs/remotes/origin/main ||
+    fail "no se pudo crear la copia temporal de la plantilla"
+
+  local specs=()
+  for name in ${1+"$@"}; do
+    path=.claude/$name
+    from=$project/$path
+    to=$worktree/$path
+    # Un enlace de la plantilla haría escribir fuera de la copia temporal.
+    parent=$path
+    while [ "$parent" != "${parent%/*}" ]; do
+      parent=${parent%/*}
+      [ ! -L "$worktree/$parent" ] || fail "enlace en el destino: ${parent#.claude/}"
+      if [ -e "$worktree/$parent" ] && [ ! -d "$worktree/$parent" ]; then
+        fail "carpeta en el origen, archivo en el destino: ${parent#.claude/}"
+      fi
+    done
+    if [ -d "$from" ]; then
+      [ ! -L "$to" ] || fail "carpeta en el origen, enlace en el destino: $name"
+      if [ -e "$to" ] && [ ! -d "$to" ]; then fail "carpeta en el origen, archivo en el destino: $name"; fi
+    else
+      [ ! -d "$to" ] || fail "archivo en el origen, carpeta en el destino: $name"
+    fi
+    mkdir -p "$(dirname "$to")"
+    if [ -d "$from" ]; then
+      rsync -ac --exclude .DS_Store --exclude __pycache__ --exclude .git "$from/" "$to/"
+    else
+      rsync -ac "$from" "$to"
+    fi
+    specs+=(":(literal)$path")
+  done
+
+  if $settings; then
+    to=$worktree/.claude/settings.json
+    [ -f "$to" ] || fail "no existe en el destino: .claude/settings.json"
+    echo "settings.json no se copia. Diferencias (- destino, + origen):"
+    if git --no-pager diff --no-index --no-ext-diff --no-color -- "$to" "$project/.claude/settings.json" >"$tmp/settings.diff"; then
+      echo "Ninguna."
+    else
+      printable <"$tmp/settings.diff"
+    fi
+  fi
+  [ $# -gt 0 ] || return 0
+
+  local entry file ignored=""
+  git -C "$worktree" status --porcelain -z --untracked-files=all --ignored -- "${specs[@]}" >"$tmp/status"
+  while IFS= read -r -d '' entry; do
+    file=${entry:3}
+    if [[ $entry == '!! '* ]]; then
+      ignored="$ignored
+  ${file#.claude/}"
+    else
+      git -C "$worktree" add -- ":(literal)$file"
+    fi
+  done <"$tmp/status"
+  [ -z "$ignored" ] || fail "la plantilla ignora estos archivos (.gitignore); no se publicó nada:$ignored"
+
+  if git -C "$worktree" diff --cached --quiet; then
+    echo "Sin cambios: main de la plantilla ya coincide con lo pedido; no se creó ninguna rama."
+    return 0
+  fi
+
+  # useConfigOnly evita publicar un email deducido del nombre del equipo.
+  local author
+  author=$(git -C "$worktree" -c user.useConfigOnly=true var GIT_AUTHOR_IDENT 2>/dev/null) ||
+    fail "configura user.name y user.email en $harness"
+  author=${author% * *}
+
+  local branch joined=""
+  branch=$(branch_name "$1")
+  for name in "$@"; do joined="${joined:+$joined, }$name"; done
+  [ -n "$message" ] || message="chore(sync): actualizar $joined"
+
+  # Aviso de proyecto desactualizado: «since» es el tag desde el que comparar.
+  local installed refs latest since="" warning=""
+  installed=$(read_version "$project/.claude/VERSION")
+  installed=${installed%+local}
+  refs=$(git -C "$harness" ls-remote --tags --refs origin) ||
+    fail "no se pudieron consultar las versiones publicadas en origin"
+  if [ -z "$installed" ] || [[ $refs$'\n' != *"refs/tags/v$installed"$'\n'* ]]; then
+    warning="Aviso: versión del proyecto desconocida${installed:+ (v$installed no está publicada)}; no se pueden detectar archivos desactualizados."
+  else
+    latest=$(highest_tag "$refs")
+    if [ "$(version_cmp "$latest" "$installed")" = 1 ]; then
+      since=v$installed
+      warning="Aviso: el proyecto está en $since y la plantilla publicada es $latest.
+Publicar los archivos marcados con «!» puede revertir mejoras de la plantilla."
+    fi
+  fi
+
+  local state mark files=""
+  git -C "$worktree" diff --cached --name-status --no-renames -z >"$tmp/files"
+  while IFS= read -r -d '' state && IFS= read -r -d '' file; do
+    mark=""
+    if [ -L "$worktree/$file" ]; then mark="  (enlace simbólico)"; fi
+    if [ -n "$since" ] && ! git -C "$worktree" diff --quiet "refs/tags/$since" refs/remotes/origin/main -- ":(literal)$file"; then
+      mark="$mark  ! la plantilla también lo cambió desde $since"
+    fi
+    files="$files
+    $state ${file#.claude/}$mark"
+  done <"$tmp/files"
+
+  (: </dev/tty >/dev/tty) 2>/dev/null ||
+    fail "no hay terminal para confirmar; no se publicó nada"
+  {
+    [ -z "$warning" ] || echo "$warning"
+    echo "Esto será público:"
+    printf '  Remoto:  %s\n' "$remote"
+    printf '  Rama:    %s\n' "$branch"
+    printf '  Autor:   %s\n' "$author"
+    printf '  Mensaje: %s\n' "$message"
+    printf '  Archivos (A = nuevo, M = modificado):%s\n' "$files"
+  } | printable >/dev/tty
+
+  local answer
+  while true; do
+    printf '¿Publicar la rama? [y/N, d = ver diferencias] ' >/dev/tty
+    answer=""
+    read -r answer </dev/tty || answer=n
+    case "$answer" in
+      [yY]) break ;;
+      "" | [nN])
+        echo "Cancelado: no se publicó nada." >&2
+        exit 1
+        ;;
+      [dD])
+        git -C "$worktree" --no-pager diff --cached --no-color --no-ext-diff --no-textconv --no-renames --text |
+          printable >/dev/tty
+        ;;
+    esac
+  done
+
+  # La rama se crea con el commit ya hecho: si este falla, no queda nada.
+  git -C "$worktree" -c user.useConfigOnly=true commit --quiet -m "$message" ||
+    fail "no se pudo crear el commit; no se publicó nada"
+  git -C "$harness" branch --no-track "$branch" "$(git -C "$worktree" rev-parse HEAD)"
+
+  # --no-follow-tags: con push.followTags también se publicarían tags locales.
+  if ! git -C "$harness" push --quiet --no-follow-tags origin "refs/heads/$branch:refs/heads/$branch"; then
+    echo "Error: no se pudo publicar. El commit queda en la rama $branch de $harness." >&2
+    echo "Reintenta con: git -C $(quote "$harness") push --no-follow-tags origin $branch" >&2
+    exit 1
+  fi
+  echo "Rama publicada: $branch"
+  if $is_template; then
+    echo "Abre el PR: $REPO/compare/main...$branch?expand=1"
+    echo "Añade el cambio a «Sin publicar» de CHANGELOG.md dentro del PR."
+  fi
+}
+
 main() {
   case "${1:-}" in
     push | pull) ;;
@@ -211,10 +463,7 @@ main() {
   esac
   local mode=$1 full=false
   shift
-  if [ $# -eq 0 ]; then
-    [ "$mode" = pull ] || { usage >&2; exit 1; }
-    full=true
-  fi
+  if [ "$mode" = pull ] && [ $# -eq 0 ]; then full=true; fi
 
   # Por tubería (curl | bash) no hay archivo del script: el proyecto es el directorio actual.
   local project script=${BASH_SOURCE[0]:-}
@@ -229,9 +478,17 @@ main() {
     fi
   fi
 
-  local arg path settings=false
-  local paths=()
-  for arg in ${1+"$@"}; do
+  local arg path message="" settings=false
+  local paths=() names=()
+  while [ $# -gt 0 ]; do
+    arg=$1
+    shift
+    if [ "$mode" = push ] && [ "$arg" = -m ]; then
+      [ $# -gt 0 ] && [ -n "$1" ] || fail "-m necesita un mensaje"
+      message=$1
+      shift
+      continue
+    fi
     # La única ruta fuera de .claude/; no se acepta en push.
     if [ "$mode" = pull ] && [ "${arg#./}" = .vscode/settings.json ]; then
       paths+=(.vscode/settings.json)
@@ -246,21 +503,28 @@ main() {
     esac
     case "$path" in
       settings.json) settings=true ;;
-      CLAUDE.md | rules | rules/* | skills | skills/* | agents | agents/* | hooks | hooks/* | scripts | scripts/*) paths+=(".claude/$path") ;;
+      CLAUDE.md | rules | rules/* | skills | skills/* | agents | agents/* | hooks | hooks/* | scripts | scripts/*)
+        paths+=(".claude/$path")
+        names+=("$path")
+        ;;
       *) fail "ruta no permitida: $arg (es propia de cada proyecto o no es genérica)" ;;
     esac
   done
 
-  local harness src dest origin tag="" target="" installed="" suffix=""
-  if [ "$mode" = pull ]; then
-    git -C "$project" rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "el destino no es un repo git: $project"
+  if [ "$mode" = push ]; then
+    if [ ${#paths[@]} -eq 0 ] && ! $settings; then usage >&2; exit 1; fi
+    push_changes "$project" "$message" "$settings" ${names[@]+"${names[@]}"}
+    return
   fi
-  if [ "$mode" = pull ] && [ -n "${HARNESS_VERSION:-}" ]; then
+
+  local harness src dest origin tag="" target="" installed="" suffix=""
+  git -C "$project" rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "el destino no es un repo git: $project"
+  if [ -n "${HARNESS_VERSION:-}" ]; then
     [ -z "${HARNESS_DIR:-}" ] || fail "HARNESS_VERSION y HARNESS_DIR no se pueden usar a la vez"
     is_tag "$HARNESS_VERSION" || fail "HARNESS_VERSION debe tener la forma vX.Y.Z: $HARNESS_VERSION"
     tag=$HARNESS_VERSION
   fi
-  if [ "$mode" = pull ] && [ -z "${HARNESS_DIR:-}" ]; then
+  if [ -z "${HARNESS_DIR:-}" ]; then
     origin=$(git -C "$project" remote get-url origin 2>/dev/null || true)
     origin=${origin%/}
     case "${origin%.git}" in
@@ -274,19 +538,11 @@ main() {
     [ "$(read_version "$src/.claude/VERSION")" = "$target" ] ||
       fail "la versión $tag no se puede instalar: su .claude/VERSION falta o no coincide con el tag"
   else
-    harness=${HARNESS_DIR:-$project/../claude-harness}
-    [ -f "$harness/.claude/CLAUDE.md" ] || fail "no encuentro la plantilla en $harness (usa HARNESS_DIR)"
-    harness=$(cd "$harness" && pwd -P)
-    [ ! "$project" -ef "$harness" ] || fail "ejecútalo desde un proyecto, no desde la plantilla"
-    if [ "$mode" = push ]; then
-      src=$project dest=$harness
-      git -C "$dest" rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "el destino no es un repo git: $dest"
-    else
-      src=$harness dest=$project origin=$harness suffix=+local
-      target=$(read_version "$src/.claude/VERSION")
-      [ -n "$target" ] || fail "la plantilla de $harness no tiene una versión válida en .claude/VERSION"
-      target=${target%+local}
-    fi
+    harness=$(find_harness "$project")
+    src=$harness dest=$project origin=$harness suffix=+local
+    target=$(read_version "$src/.claude/VERSION")
+    [ -n "$target" ] || fail "la plantilla de $harness no tiene una versión válida en .claude/VERSION"
+    target=${target%+local}
   fi
 
   # Primero se valida todo; solo después se copia.
@@ -297,7 +553,7 @@ main() {
     for path in CLAUDE.md rules skills agents hooks scripts; do
       if [ -e "$src/.claude/$path" ]; then paths+=(".claude/$path"); fi
     done
-    if [ "$mode" = pull ] && [ -e "$src/.vscode/settings.json" ]; then paths+=(.vscode/settings.json); fi
+    if [ -e "$src/.vscode/settings.json" ]; then paths+=(.vscode/settings.json); fi
     settings=true
     if [ ! -e "$dest/.claude/PROJECT.md" ] && [ ! -L "$dest/.claude/PROJECT.md" ]; then
       create+=(PROJECT.md)
@@ -307,7 +563,7 @@ main() {
     from=$src/.claude/settings.json
     to=$dest/.claude/settings.json
     [ -f "$from" ] || fail "no existe en el origen: $from"
-    if [ "$mode" = pull ] && [ ! -e "$to" ] && [ ! -L "$to" ]; then
+    if [ ! -e "$to" ] && [ ! -L "$to" ]; then
       create+=(settings.json)
       settings=false
     else
@@ -335,7 +591,7 @@ main() {
       fi
       # Un archivo donde va una carpeta haría fallar la copia a medias.
       parent=$path
-      while [ "$mode" = pull ] && [ "$parent" != "${parent%/*}" ]; do
+      while [ "$parent" != "${parent%/*}" ]; do
         parent=${parent%/*}
         if [ -e "$dest/$parent" ] || [ -L "$dest/$parent" ]; then
           [ -d "$dest/$parent" ] || fail "carpeta en el origen, archivo en el destino: ${parent#.claude/}"
@@ -347,17 +603,15 @@ main() {
 
   # La versión se anota solo en un pull completo. No se lista entre lo que se sobrescribe,
   # pero pasa las mismas comprobaciones de cambios sin commit y de tipo.
-  if [ "$mode" = pull ] && $full; then
+  if $full; then
     [ ! -d "$dest/.claude/VERSION" ] || fail "archivo en el origen, carpeta en el destino: VERSION"
     specs+=(":(literal).claude/VERSION")
   fi
 
-  if [ "$mode" = pull ]; then
-    echo "Origen: $origin"
-    installed=$(read_version "$dest/.claude/VERSION")
-    show_version "$installed" "$target$suffix" "$src/CHANGELOG.md"
-    $full || echo "Pull con rutas: no se anota la versión en .claude/VERSION."
-  fi
+  echo "Origen: $origin"
+  installed=$(read_version "$dest/.claude/VERSION")
+  show_version "$installed" "$target$suffix" "$src/CHANGELOG.md"
+  $full || echo "Pull con rutas: no se anota la versión en .claude/VERSION."
 
   if [ ${#specs[@]} -gt 0 ]; then
     local pending
@@ -366,7 +620,7 @@ main() {
 $pending"
 
     # git status no muestra los archivos ignorados: sobrescribir uno sería irrecuperable.
-    local rel mark unsafe="" hidden="" seen=$'\n'
+    local rel mark hidden="" seen=$'\n'
     local replaced=()
     if [ ${#paths[@]} -gt 0 ]; then
       for path in "${paths[@]}"; do
@@ -377,21 +631,18 @@ $pending"
             if [ -d "$from" ]; then
               if [ -d "$to" ]; then
                 # rsync cambiaría por una carpeta un enlace que esté dentro de la ruta copiada.
-                [ "$mode" = push ] || [ "$rel" = "$path" ] || [ ! -L "$to" ] ||
+                [ "$rel" = "$path" ] || [ ! -L "$to" ] ||
                   fail "carpeta en el origen, enlace en el destino: ${rel#.claude/}"
                 continue
               fi
-              [ "$mode" = push ] || fail "carpeta en el origen, archivo en el destino: ${rel#.claude/}"
+              fail "carpeta en el origen, archivo en el destino: ${rel#.claude/}"
             else
-              [ "$mode" = push ] || [ ! -d "$to" ] || fail "archivo en el origen, carpeta en el destino: ${rel#.claude/}"
+              [ ! -d "$to" ] || fail "archivo en el origen, carpeta en el destino: ${rel#.claude/}"
               if cmp -s "$from" "$to"; then continue; fi
             fi
             mark=""
-            git -C "$dest" ls-files --error-unmatch -- ":(literal)$rel" >/dev/null 2>&1 || {
+            git -C "$dest" ls-files --error-unmatch -- ":(literal)$rel" >/dev/null 2>&1 ||
               mark="  (git no lo puede recuperar)"
-              unsafe="$unsafe
-  $rel"
-            }
             # Dos rutas pedidas pueden incluir el mismo archivo.
             case "$seen" in
               *$'\n'"$rel"$'\n'*) ;;
@@ -407,9 +658,7 @@ $pending"
         done < <(cd "$src" && find "$path" ! -name .DS_Store ! -name __pycache__ ! -path '*/__pycache__/*')
       done
     fi
-    if [ "$mode" = push ]; then
-      [ -z "$unsafe" ] || fail "se sobrescribirían archivos ignorados por git en $dest (no se podrían recuperar):$unsafe"
-    elif [ ${#replaced[@]} -gt 0 ]; then
+    if [ ${#replaced[@]} -gt 0 ]; then
       confirm_replace "$src" "$dest" "${replaced[@]}"
     fi
 
@@ -438,7 +687,7 @@ $pending"
     fi
 
     # Lo último en escribirse: una copia interrumpida no anuncia una versión que no tiene.
-    if [ "$mode" = pull ] && $full; then
+    if $full; then
       to=$dest/.claude/VERSION
       if [ -L "$to" ] || [ "$(cat "$to" 2>/dev/null || true)" != "$target$suffix" ]; then
         local new=false

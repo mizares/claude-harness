@@ -77,12 +77,13 @@ Actualizar la plantilla no cambia ningún proyecto hasta que ejecutes `pull` en 
 
 ## Sincronizar con la plantilla
 
-Se ejecuta desde el proyecto. `push` copia del proyecto a un clon local de la plantilla; `pull`, de GitHub al proyecto. Las rutas son archivos o carpetas relativos a `.claude/`; `pull` acepta además `.vscode/settings.json`, relativa a la raíz:
+Se ejecuta desde el proyecto. `push` publica archivos del proyecto en una rama nueva de la plantilla, para abrir un PR; `pull` trae de GitHub al proyecto. Las rutas son archivos o carpetas relativos a `.claude/`; `pull` acepta además `.vscode/settings.json`, relativa a la raíz:
 
 ```bash
-# Proyecto → clon de la plantilla
+# Proyecto → rama nueva en la plantilla
 .claude/scripts/harness.sh push rules/mi-regla.md
 .claude/scripts/harness.sh push rules/mi-regla.md agents/mi-agente.md skills/mi-skill
+.claude/scripts/harness.sh push -m "feat: agregar mi-regla" rules/mi-regla.md
 
 # GitHub → proyecto
 .claude/scripts/harness.sh pull                  # todo
@@ -90,32 +91,32 @@ Se ejecuta desde el proyecto. `push` copia del proyecto a un clon local de la pl
 .claude/scripts/harness.sh pull .vscode/settings.json
 ```
 
-Después de un `push`, revisa y confirma en la plantilla:
-
-```bash
-cd ../claude-harness
-git status
-git diff
-git add .claude CHANGELOG.md
-git commit -m "feat: agregar mi-regla"
-git push
-```
-
 Ayuda: `.claude/scripts/harness.sh --help`
 
 - Acepta `CLAUDE.md`, `rules/`, `skills/`, `agents/`, `hooks/` y `scripts/`. Rechaza `PROJECT.md`, `spec/` y `docs/`.
 - De `.vscode/` solo acepta `settings.json`, y solo en `pull`.
 - La copia sobrescribe el destino, aunque el origen sea más antiguo, y nunca borra archivos.
-- Ante un archivo distinto en el destino, `pull` pide confirmación; `push` se detiene si git lo ignora.
-- Se detiene si esas rutas tienen cambios sin commit en el destino.
 - `settings.json` solo muestra las diferencias; `pull` lo crea si no existe.
-- No hace commit ni push. La plantilla es pública: revisa que no haya contexto del proyecto antes de confirmar.
+- `pull` no hace commit ni push. Ante un archivo distinto pide confirmación, y se detiene si esas rutas tienen cambios sin commit.
 
-`push` busca la plantilla en `../claude-harness`. Si está en otro sitio:
+### Proponer cambios con `push`
+
+Necesita un clon de la plantilla con remoto `origin` y `user.name` y `user.email` configurados. `push` lo busca en `../claude-harness`; si está en otro sitio:
 
 ```bash
 HARNESS_DIR=/ruta/a/claude-harness .claude/scripts/harness.sh push rules/mi-regla.md
 ```
+
+1. Parte del `main` más reciente de `origin`, en una copia temporal: no toca la rama, el índice ni los archivos del clon.
+2. Muestra el remoto, la rama (`sync/…`), el autor con su email, el mensaje del commit y los archivos afectados.
+3. Pregunta `y/N/d`; `d` muestra las diferencias completas, con el contenido de los archivos nuevos. Solo con `y` crea el commit y publica la rama. Nunca publica en `main` ni fuerza. Sin terminal para responder, no publica nada.
+4. Muestra el enlace para abrir el PR. El PR lo creas tú; añade en él el cambio a "Sin publicar" de [CHANGELOG.md](CHANGELOG.md).
+
+- **La plantilla es pública y la rama es visible aunque no abras el PR.** El script no detecta secretos ni contexto del proyecto: revisa con `d` antes de confirmar.
+- El mensaje por defecto es `chore(sync): actualizar <rutas>`; cámbialo con `-m "<mensaje>"`.
+- Si el proyecto tiene una versión anterior a la publicada, avisa y marca con `!` los archivos que la plantilla también cambió desde entonces: publicarlos puede revertir mejoras. Sin una versión conocida en `.claude/VERSION`, avisa de que no puede detectarlo.
+- Si la plantilla ya coincide con lo pedido, no crea ninguna rama. Si ignora alguno de los archivos en su `.gitignore`, se detiene.
+- Si la publicación falla (p. ej. un 403), la rama y su commit quedan en el clon y muestra la orden para reintentar.
 
 En `pull`, `HARNESS_DIR` sirve solo para probar cambios de la plantilla sin publicar: la versión se anota como `X.Y.Z+local`. No se combina con `HARNESS_VERSION`.
 
@@ -166,14 +167,27 @@ git diff
 
 ## Versionado
 
-La plantilla se versiona con tags `vX.Y.Z`. Los proyectos solo reciben versiones publicadas, así que un cambio en `main` no les llega hasta publicar la siguiente. Los cambios que nota quien usa la plantilla se anotan en `## [Sin publicar]` de [CHANGELOG.md](CHANGELOG.md), en el mismo commit.
+La plantilla se versiona con tags `vX.Y.Z`. Los proyectos solo reciben versiones publicadas, así que un cambio en `main` no les llega hasta publicar la siguiente.
+
+Todo cambio a la plantilla pasa por una rama corta y un PR:
+
+1. Una rama por cambio, creada desde `main` actualizado (`feat/…`, `fix/…`, `docs/…`; `harness.sh push` crea las `sync/…`).
+2. PR a `main`, que se revisa y fusiona en GitHub. No hay rama `dev`.
+
+Los cambios que nota quien usa la plantilla se anotan en `## [Sin publicar]` de [CHANGELOG.md](CHANGELOG.md), en el mismo PR.
 
 Para publicar una versión:
 
-1. Mueve lo de "Sin publicar" a `## [X.Y.Z] - AAAA-MM-DD` y pon `X.Y.Z` en `.claude/VERSION`.
-2. Haz el commit: `chore(release): vX.Y.Z`.
-3. Crea el tag: `git tag -a vX.Y.Z -m "Descripción de la versión"`.
-4. Sube ambos a la vez: `git push origin main vX.Y.Z`.
+1. En una rama, mueve lo de "Sin publicar" a `## [X.Y.Z] - AAAA-MM-DD` y pon `X.Y.Z` en `.claude/VERSION`. Puede ir en el mismo PR que el cambio.
+2. Fusiona el PR.
+3. Actualiza el `main` local y crea el tag en ese commit:
+
+   ```bash
+   git switch main && git pull
+   git tag -a vX.Y.Z -m "Descripción de la versión"
+   ```
+
+4. Sube solo el tag: `git push origin vX.Y.Z`.
 
 Un tag publicado no se mueve: una versión con errores se corrige con otra. `pull` rechaza un tag cuyo `.claude/VERSION` no coincida.
 

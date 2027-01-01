@@ -10,6 +10,7 @@
 │   ├── CLAUDE.md                  ← Core operational model
 │   ├── PROJECT.md                 ← Active project context
 │   ├── settings.json              ← Shared configuration and hooks
+│   ├── VERSION                    ← Framework version, one line (X.Y.Z)
 │   ├── rules/                     ← Framework-agnostic rules
 │   │   └── *.md
 │   ├── skills/                    ← Framework-agnostic skills

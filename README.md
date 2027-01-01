@@ -4,41 +4,37 @@ Plantilla base para iniciar proyectos con Claude Code: reglas, skills, agents, h
 
 ## Crear un proyecto
 
-### Con repo en GitHub
+Hay una sola forma, con o sin repo en GitHub.
 
-Crea el repo en GitHub y lo clona en local:
+1. Desde cualquier carpeta, crea la del proyecto e instala la última versión publicada:
 
-```bash
-gh repo create mi-proyecto --template mizares/claude-harness --private --clone
-cd mi-proyecto
-```
+   ```bash
+   mkdir mi-proyecto && cd mi-proyecto && git init &&
+   curl -fsSL https://raw.githubusercontent.com/mizares/claude-harness/main/.claude/scripts/harness.sh | bash -s pull
+   ```
 
-### Solo en local
+   No trae el `README.md`, el `CHANGELOG.md`, el `.gitignore` ni el `.vscode/user/` de la plantilla.
 
-Desde cualquier carpeta. Descarga lo último de `main` en GitHub, sin historial ni repo git:
+2. Antes del primer commit:
+   - Crea el `README.md` del proyecto.
+   - Crea un `.gitignore` según el stack (como mínimo, `.DS_Store`).
+   - Completa `.claude/PROJECT.md`.
+   - Si el repo será público, configura el email:
+     `git config user.email "61763448+mizares@users.noreply.github.com"`
 
-```bash
-mkdir mi-proyecto && cd "$_" &&
-curl -fsSL https://github.com/mizares/claude-harness/archive/refs/heads/main.tar.gz | tar -xz --strip-components=1
-```
+3. Haz el primer commit:
 
-Para subirlo más adelante:
+   ```bash
+   git add . && git commit -m "chore: iniciar desde claude-harness"
+   ```
 
-```bash
-git init &&
-git add . &&
-git commit -m "chore: iniciar desde claude-harness" &&
-gh repo create mi-proyecto --private --source=. --push
-```
+4. Solo si quieres un repo en GitHub, créalo y súbelo:
 
-### Primeros pasos
+   ```bash
+   gh repo create mi-proyecto --private --source=. --push
+   ```
 
-1. Reemplaza este README por el del proyecto.
-2. Completa `.claude/PROJECT.md`.
-3. Amplía `.gitignore` según el stack.
-4. Borra `.vscode/user/`: es la configuración personal del editor y no es parte del proyecto.
-5. Si el repo será público, configura el email antes del primer commit:
-   `git config user.email "61763448+mizares@users.noreply.github.com"`
+No uses `gh repo create --template` ni el botón «Use this template» de GitHub: copian todo `main`, incluidos los archivos propios de la plantilla y los cambios sin publicar.
 
 ## Usar en un proyecto existente
 
@@ -55,6 +51,10 @@ A partir de ahí:
 git diff
 ```
 
+- Instala la última versión publicada de la plantilla (el tag `vX.Y.Z` más alto), no lo que haya en `main`. Si no puede consultarla o descargarla, no cambia nada.
+- Antes de preguntar, muestra la versión instalada y la que se va a instalar, con las entradas del [changelog](CHANGELOG.md) que hay entre ambas. `CHANGELOG.md` no se copia al proyecto.
+- Anota la versión en `.claude/VERSION`, que va en el commit del proyecto. Con rutas (`pull skills/mi-skill`) no la anota.
+- Si tu `.claude/scripts/harness.sh` no muestra la versión al hacer `pull`, no instala la publicada: ejecuta una vez la línea `curl` de arriba.
 - El proyecto debe ser un repo git sin cambios sin commit en lo que se actualiza.
 - Sobrescribe los archivos con el mismo nombre, incluido `CLAUDE.md`: lo propio del proyecto va en `PROJECT.md`. Antes de sobrescribir archivos distintos, los lista y pide confirmación (`y/N`; `d` muestra las diferencias); señala los que git no puede recuperar, como los ignorados, para que los respaldes antes. Sin terminal para responder, no cambia nada.
 - Actualiza `.vscode/settings.json` reemplazando el archivo entero: los valores propios del proyecto que tenga (p. ej. el puerto de Live Server o los colores de Peacock) se pierden. Los ajustes personales van en los ajustes de usuario del editor (ver [Configuración personal del editor](#configuración-personal-del-editor)).
@@ -63,7 +63,15 @@ git diff
 - Un `settings.json` existente no se modifica: muestra las diferencias para pasarlas a mano. Un hook nuevo necesita su entrada ahí.
 - Si la configuración compartida está en `.claude/settings.local.json`, renómbralo a `settings.json` antes del `pull`.
 - Si borras hooks antiguos, quita también sus entradas de `settings.json`.
-- Solo recibe lo que está publicado (`push`) en `main`.
+
+Para instalar una versión concreta, incluso anterior (desde `v1.1.0`), usa `HARNESS_VERSION`:
+
+```bash
+HARNESS_VERSION=v1.1.0 .claude/scripts/harness.sh pull
+curl -fsSL https://raw.githubusercontent.com/mizares/claude-harness/main/.claude/scripts/harness.sh | HARNESS_VERSION=v1.1.0 bash -s pull
+```
+
+Volver a una versión anterior no elimina los archivos que añadieron las posteriores.
 
 Actualizar la plantilla no cambia ningún proyecto hasta que ejecutes `pull` en él.
 
@@ -88,7 +96,7 @@ Después de un `push`, revisa y confirma en la plantilla:
 cd ../claude-harness
 git status
 git diff
-git add .claude
+git add .claude CHANGELOG.md
 git commit -m "feat: agregar mi-regla"
 git push
 ```
@@ -109,7 +117,7 @@ Ayuda: `.claude/scripts/harness.sh --help`
 HARNESS_DIR=/ruta/a/claude-harness .claude/scripts/harness.sh push rules/mi-regla.md
 ```
 
-En `pull`, `HARNESS_DIR` sirve solo para probar cambios de la plantilla sin publicar.
+En `pull`, `HARNESS_DIR` sirve solo para probar cambios de la plantilla sin publicar: la versión se anota como `X.Y.Z+local`. No se combina con `HARNESS_VERSION`.
 
 ## Configuración personal del editor
 
@@ -158,12 +166,16 @@ git diff
 
 ## Versionado
 
-La plantilla se versiona con tags de git, cuando haya un conjunto de cambios que marcar:
+La plantilla se versiona con tags `vX.Y.Z`. Los proyectos solo reciben versiones publicadas, así que un cambio en `main` no les llega hasta publicar la siguiente. Los cambios que nota quien usa la plantilla se anotan en `## [Sin publicar]` de [CHANGELOG.md](CHANGELOG.md), en el mismo commit.
 
-```bash
-git tag -a v1.1.0 -m "Descripción de la versión"
-git push origin v1.1.0
-```
+Para publicar una versión:
+
+1. Mueve lo de "Sin publicar" a `## [X.Y.Z] - AAAA-MM-DD` y pon `X.Y.Z` en `.claude/VERSION`.
+2. Haz el commit: `chore(release): vX.Y.Z`.
+3. Crea el tag: `git tag -a vX.Y.Z -m "Descripción de la versión"`.
+4. Sube ambos a la vez: `git push origin main vX.Y.Z`.
+
+Un tag publicado no se mueve: una versión con errores se corrige con otra. `pull` rechaza un tag cuyo `.claude/VERSION` no coincida.
 
 | Cambio                      | Ejemplo                      | Versión  |
 | --------------------------- | ---------------------------- | -------- |
@@ -171,9 +183,8 @@ git push origin v1.1.0
 | Mejora compatible           | Nueva skill o regla          | `v1.1.0` |
 | Obliga a adaptar proyectos  | Cambiar el formato de specs  | `v2.0.0` |
 
-- Ver qué cambió entre versiones: `git log v1.0.0..v1.1.0 --oneline`
-- Crear un proyecto local desde una versión concreta: usa `refs/tags/v1.0.0.tar.gz` en lugar de `refs/heads/main.tar.gz` en la URL. `gh repo create --template` usa siempre lo último de `main`.
-- Los proyectos no guardan de qué versión vienen. Anótalo en su primer commit: `chore: iniciar desde claude-harness v1.0.0`
+- Ver qué cambió entre versiones: [CHANGELOG.md](CHANGELOG.md).
+- La versión de un proyecto está en su `.claude/VERSION`.
 
 ## Convenciones
 

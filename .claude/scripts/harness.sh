@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # Copia archivos genéricos de .claude/ entre un proyecto y la plantilla.
-# pull trae además .vscode/settings.json.
+# pull instala la última versión publicada (tag vX.Y.Z) y trae además .vscode/settings.json.
 # Nunca borra archivos, ni hace commit o push.
 
 set -euo pipefail
 
-TARBALL=https://github.com/mizares/claude-harness/archive/refs/heads/main.tar.gz
+REPO=https://github.com/mizares/claude-harness
 tmp=""
 
 usage() {
@@ -15,6 +15,7 @@ Uso: .claude/scripts/harness.sh pull [ruta...]
      .claude/scripts/harness.sh push <ruta> [ruta...]
 
   pull   plantilla (GitHub) → proyecto; sin rutas, lo actualiza todo.
+         Instala la última versión publicada y muestra sus cambios.
          Antes de sobrescribir archivos distintos, pide confirmación.
   push   proyecto → plantilla local
 
@@ -25,13 +26,18 @@ Rutas relativas a .claude/ (archivos o carpetas):
   CLAUDE.md, rules/, skills/, agents/, hooks/, scripts/
   settings.json solo muestra las diferencias; pull lo crea si no existe.
   pull sin rutas crea además PROJECT.md si no existe.
+  pull sin rutas anota la versión en .claude/VERSION; con rutas, no.
 
 Solo en pull, y relativa a la raíz del proyecto: .vscode/settings.json
   Se reemplaza entero: los ajustes personales van en los de usuario de VS Code.
 
 push busca la plantilla en ../claude-harness; para usar otra ubicación:
   HARNESS_DIR=/ruta/a/claude-harness .claude/scripts/harness.sh push rules/mi-regla.md
-Con HARNESS_DIR, pull lee de esa copia en disco en lugar de GitHub.
+Con HARNESS_DIR, pull lee de esa copia en disco en lugar de GitHub y anota
+la versión como X.Y.Z+local.
+Para que pull instale una versión concreta (no se combina con HARNESS_DIR):
+  HARNESS_VERSION=v1.2.0 .claude/scripts/harness.sh pull
+  curl -fsSL <URL de arriba> | HARNESS_VERSION=v1.2.0 bash -s pull
 EOF
 }
 
@@ -44,13 +50,118 @@ cleanup() {
   [ -z "$tmp" ] || rm -rf "$tmp"
 }
 
-# Deja en $tmp/src la última versión publicada de la plantilla.
+# Indica si el argumento tiene la forma X.Y.Z.
+is_version() {
+  local pattern='^[0-9]+\.[0-9]+\.[0-9]+$'
+  [[ $1 =~ $pattern ]]
+}
+
+# Indica si el argumento es el nombre de un tag de versión, vX.Y.Z.
+is_tag() {
+  [[ $1 == v* ]] && is_version "${1#v}"
+}
+
+# Compara dos versiones por componentes numéricos y escribe -1, 0 o 1.
+# Admite «v» delante y el sufijo «+local», que se ignoran.
+version_cmp() {
+  local a=${1#v} b=${2#v} i
+  local x=() y=()
+  IFS=. read -r -a x <<<"${a%+local}"
+  IFS=. read -r -a y <<<"${b%+local}"
+  for i in 0 1 2; do
+    # 10# evita que un cero a la izquierda se lea como octal.
+    if ((10#${x[i]} > 10#${y[i]})); then echo 1; return; fi
+    if ((10#${x[i]} < 10#${y[i]})); then echo -1; return; fi
+  done
+  echo 0
+}
+
+# Escribe la versión de un archivo VERSION (X.Y.Z o X.Y.Z+local); nada si no existe o no es válida.
+read_version() {
+  local line=""
+  [ -f "$1" ] || return 0
+  read -r line <"$1" || true
+  line=${line%$'\r'}
+  if is_version "${line%+local}"; then echo "$line"; fi
+}
+
+# Escribe el tag vX.Y.Z más alto publicado en la plantilla.
+latest_tag() {
+  local refs ref best=""
+  refs=$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "$REPO.git") ||
+    fail "no se pudieron consultar las versiones publicadas en $REPO"
+  while read -r _ ref; do
+    ref=${ref#refs/tags/}
+    is_tag "$ref" || continue
+    if [ -z "$best" ] || [ "$(version_cmp "$ref" "$best")" = 1 ]; then best=$ref; fi
+  done <<<"$refs"
+  [ -n "$best" ] || fail "no hay ninguna versión publicada (tag vX.Y.Z) en $REPO"
+  echo "$best"
+}
+
+# Deja en $tmp/src la plantilla descargada de la URL recibida.
 download() {
+  local url=$1
   trap cleanup EXIT
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/harness.XXXXXX")
-  curl -fsSL "$TARBALL" -o "$tmp/template.tar.gz" || fail "no se pudo descargar $TARBALL"
+  curl -fsSL "$url" -o "$tmp/template.tar.gz" || fail "no se pudo descargar $url"
   mkdir "$tmp/src"
-  tar -xzf "$tmp/template.tar.gz" -C "$tmp/src" --strip-components=1 || fail "no se pudo extraer $TARBALL"
+  tar -xzf "$tmp/template.tar.gz" -C "$tmp/src" --strip-components=1 || fail "no se pudo extraer $url"
+}
+
+# Escribe las secciones del changelog posteriores a la versión instalada y hasta la de destino.
+# Sin versión instalada, solo la de destino.
+changelog_between() {
+  local installed=$1 target=$2 file=$3 line version show=false
+  local header='^## \[([0-9]+\.[0-9]+\.[0-9]+)\]'
+  [ -f "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ $line == "## "* ]]; then
+      show=false
+      if [[ $line =~ $header ]]; then
+        version=${BASH_REMATCH[1]}
+        if [ -z "$installed" ]; then
+          if [ "$(version_cmp "$version" "$target")" = 0 ]; then show=true; fi
+        elif [ "$(version_cmp "$version" "$installed")" = 1 ] && [ "$(version_cmp "$version" "$target")" != 1 ]; then
+          show=true
+        fi
+      fi
+    fi
+    if $show; then printf '%s\n' "$line"; fi
+  done <"$file"
+}
+
+# Muestra «instalada → destino» y, si se avanza de versión, sus cambios.
+show_version() {
+  local installed=$1 target=$2 file=$3 order="" note="" notes
+  if [ -n "$installed" ]; then
+    order=$(version_cmp "$target" "$installed")
+    if [ "$order" = 0 ]; then
+      case "$installed $target" in
+        *+local*) note=" (mismo número; una copia +local puede tener otro contenido)" ;;
+        *) note=" (misma versión)" ;;
+      esac
+    fi
+    echo "Plantilla: v$installed → v$target$note"
+  else
+    echo "Plantilla: versión desconocida → v$target"
+  fi
+
+  case "$order" in
+    -1) echo "Aviso: es una versión anterior. Los archivos añadidos por versiones posteriores no se eliminan." ;;
+    0) ;;
+    *)
+      notes=$(changelog_between "$installed" "$target" "$file")
+      echo
+      if [ -n "$notes" ]; then
+        # El texto viene de la red: sin caracteres de control, que el terminal interpretaría.
+        printf '%s\n' "$notes" | LC_ALL=C tr -d '\000-\010\013-\037\177'
+      else
+        echo "El changelog no describe esta versión."
+      fi
+      echo
+      ;;
+  esac
 }
 
 # Pregunta antes de sobrescribir. Recibe pares «ruta relativa a la raíz» y «marca».
@@ -140,9 +251,14 @@ main() {
     esac
   done
 
-  local harness src dest origin
+  local harness src dest origin tag="" target="" installed="" suffix=""
   if [ "$mode" = pull ]; then
     git -C "$project" rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "el destino no es un repo git: $project"
+  fi
+  if [ "$mode" = pull ] && [ -n "${HARNESS_VERSION:-}" ]; then
+    [ -z "${HARNESS_DIR:-}" ] || fail "HARNESS_VERSION y HARNESS_DIR no se pueden usar a la vez"
+    is_tag "$HARNESS_VERSION" || fail "HARNESS_VERSION debe tener la forma vX.Y.Z: $HARNESS_VERSION"
+    tag=$HARNESS_VERSION
   fi
   if [ "$mode" = pull ] && [ -z "${HARNESS_DIR:-}" ]; then
     origin=$(git -C "$project" remote get-url origin 2>/dev/null || true)
@@ -150,9 +266,13 @@ main() {
     case "${origin%.git}" in
       *[:/]mizares/claude-harness) fail "ejecútalo desde un proyecto, no desde la plantilla" ;;
     esac
-    download
-    src=$tmp/src dest=$project origin=$TARBALL
-    [ -f "$src/.claude/CLAUDE.md" ] || fail "la descarga no contiene la plantilla: $TARBALL"
+    [ -n "$tag" ] || tag=$(latest_tag)
+    origin=$REPO/archive/refs/tags/$tag.tar.gz
+    download "$origin"
+    src=$tmp/src dest=$project target=${tag#v}
+    [ -f "$src/.claude/CLAUDE.md" ] || fail "la descarga no contiene la plantilla: $origin"
+    [ "$(read_version "$src/.claude/VERSION")" = "$target" ] ||
+      fail "la versión $tag no se puede instalar: su .claude/VERSION falta o no coincide con el tag"
   else
     harness=${HARNESS_DIR:-$project/../claude-harness}
     [ -f "$harness/.claude/CLAUDE.md" ] || fail "no encuentro la plantilla en $harness (usa HARNESS_DIR)"
@@ -162,7 +282,10 @@ main() {
       src=$project dest=$harness
       git -C "$dest" rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "el destino no es un repo git: $dest"
     else
-      src=$harness dest=$project origin=$harness
+      src=$harness dest=$project origin=$harness suffix=+local
+      target=$(read_version "$src/.claude/VERSION")
+      [ -n "$target" ] || fail "la plantilla de $harness no tiene una versión válida en .claude/VERSION"
+      target=${target%+local}
     fi
   fi
 
@@ -222,7 +345,19 @@ main() {
     done
   fi
 
-  if [ "$mode" = pull ]; then echo "Origen: $origin"; fi
+  # La versión se anota solo en un pull completo. No se lista entre lo que se sobrescribe,
+  # pero pasa las mismas comprobaciones de cambios sin commit y de tipo.
+  if [ "$mode" = pull ] && $full; then
+    [ ! -d "$dest/.claude/VERSION" ] || fail "archivo en el origen, carpeta en el destino: VERSION"
+    specs+=(":(literal).claude/VERSION")
+  fi
+
+  if [ "$mode" = pull ]; then
+    echo "Origen: $origin"
+    installed=$(read_version "$dest/.claude/VERSION")
+    show_version "$installed" "$target$suffix" "$src/CHANGELOG.md"
+    $full || echo "Pull con rutas: no se anota la versión en .claude/VERSION."
+  fi
 
   if [ ${#specs[@]} -gt 0 ]; then
     local pending
@@ -300,6 +435,23 @@ $pending"
           rsync -ac "$from" "$to"
         fi
       done
+    fi
+
+    # Lo último en escribirse: una copia interrumpida no anuncia una versión que no tiene.
+    if [ "$mode" = pull ] && $full; then
+      to=$dest/.claude/VERSION
+      if [ -L "$to" ] || [ "$(cat "$to" 2>/dev/null || true)" != "$target$suffix" ]; then
+        local new=false
+        [ -e "$to" ] || new=true
+        mkdir -p "$dest/.claude"
+        # Si es un enlace, se reemplaza en lugar de escribir en su destino.
+        rm -f "$to"
+        echo "$target$suffix" >"$to"
+        if $new && git -C "$dest" check-ignore -q -- .claude/VERSION; then
+          hidden="$hidden
+  .claude/VERSION"
+        fi
+      fi
     fi
 
     local changes
